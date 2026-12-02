@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "@fontsource/fraunces/latin-700.css";
-import "@fontsource/young-serif/latin-400.css";
+import "@fontsource/bricolage-grotesque/latin-600.css";
 import "./course.css";
 import { basePath } from "../paths";
 import { CourseImage } from "../components/course-image";

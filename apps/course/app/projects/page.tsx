@@ -17,7 +17,7 @@ export default async function Projects() {
         Engineering the Senses <span>/</span> IAP 2027
       </p>
       <h1>
-        Course <em>projects</em>
+        Course projects
       </h1>
       {member && <h2>Project brief</h2>}
       <p className="lede">{brief}</p>

@@ -17,7 +17,7 @@ export default async function Home() {
             <h1 id="course-title">
               Engineering
               <br />
-              <em>the Senses</em>
+              the Senses
             </h1>
             <p className="subtitle">Coffee as an Experimental Playground</p>
             <div className="hero-actions">
