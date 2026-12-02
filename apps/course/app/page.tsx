@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { CourseImage } from "../components/course-image";
 import { WeeklySchedule } from "../components/weekly-schedule";
-import { instructors } from "../content";
-import { syllabus } from "../paths";
+import { publishedCourse } from "../lib/content-store";
 
-export default function Home() {
+export default async function Home() {
+  const course = await publishedCourse();
   return (
     <>
       <div className="wrap">
@@ -24,7 +24,7 @@ export default function Home() {
               <a className="button" href="#schedule">
                 Class schedule <span aria-hidden="true">↓</span>
               </a>
-              <a className="text-link" href={syllabus}>
+              <a className="text-link" href={course.syllabus}>
                 Read the syllabus <span aria-hidden="true">↗</span>
               </a>
             </div>
@@ -48,23 +48,19 @@ export default function Home() {
         <dl className="facts">
           <div>
             <dt>Meets</dt>
-            <dd>
-              Tue &amp; Thu <span>·</span> 1–3 pm
-            </dd>
+            <dd>{course.meets}</dd>
           </div>
           <div>
             <dt>Room</dt>
-            <dd>32-144</dd>
+            <dd>{course.room}</dd>
           </div>
           <div>
             <dt>Credit</dt>
-            <dd>
-              3 units <span>·</span> Pass/Fail
-            </dd>
+            <dd>{course.credit}</dd>
           </div>
           <div>
             <dt>Prerequisites</dt>
-            <dd>None</dd>
+            <dd>{course.prerequisites}</dd>
           </div>
         </dl>
         <section id="overview" className="section overview">
@@ -76,24 +72,19 @@ export default function Home() {
             </h2>
           </div>
           <div className="prose">
-            <p>
-              How can we characterize, predict, and influence human sensory
-              experience? In 6.S190, coffee is our shared experimental system.
-              We’ll taste, measure, build, and test how chemistry, sound, color,
-              and context change what we perceive.
-            </p>
-            <p>
-              Work in a small team to design an experiment, prototype, or
-              tasting experience for the final showcase. Students from any
-              background are welcome, and you can participate without drinking
-              coffee or consuming caffeine.
-            </p>
+            <p>{course.overview}</p>
+            <p>{course.participation}</p>
             <Link prefetch={false} className="text-link" href="/projects">
               Explore course projects <span aria-hidden="true">→</span>
             </Link>
           </div>
         </section>
       </div>
+      {course.announcements.length > 0 && <section className="wrap section">
+        <h2>Announcements</h2>
+        {[...course.announcements].sort((a, b) => b.date.localeCompare(a.date)).map((item, index) =>
+          <article key={index}><time dateTime={item.date}>{item.date}</time><h3>{item.title}</h3><p>{item.body}</p></article>)}
+      </section>}
       <section id="schedule" className="schedule section">
         <div className="wrap">
           <div className="section-top">
@@ -105,7 +96,7 @@ export default function Home() {
               Topics and speakers are tentative.
             </p>
           </div>
-          <WeeklySchedule />
+          <WeeklySchedule weeks={course.weeks} />
         </div>
       </section>
       <div className="wrap">
@@ -113,11 +104,11 @@ export default function Home() {
           <div>
             <p className="kicker">Course information</p>
             <h2>Teaching team</h2>
-            <p>Office / coffee hours are TBD.</p>
+            <p>{course.officeHours}</p>
           </div>
           <div>
             <div className="people">
-              {instructors.map((person) => (
+              {course.instructors.map((person) => (
                 <div className="person" key={person.email}>
                   <CourseImage
                     file={person.photo + ".webp"}
@@ -153,29 +144,15 @@ export default function Home() {
           <div>
             <details>
               <summary>Grading &amp; participation</summary>
-              <p>
-                The class is Pass/Fail. Reasonable effort toward the final
-                project earns a passing grade. Project development, feedback,
-                and the final showcase are central to the course.
-              </p>
+              <p>{course.grading}</p>
             </details>
             <details>
               <summary>Working with AI</summary>
-              <p>
-                You’ll learn to use AI assistants for parts of your project.
-                Work in steps you understand, disclose material AI
-                contributions, and write the final blog post in your own voice
-                for other people to read.
-              </p>
+              <p>{course.ai}</p>
             </details>
             <details>
               <summary>Logistics &amp; accessibility</summary>
-              <p>
-                Look for announcements on the course site and Canvas. Email the
-                instructors about logistics, missed sessions, or sensory and
-                dietary accommodations. Decaf, observation, and analysis roles
-                are among the ways to participate.
-              </p>
+              <p>{course.logistics}</p>
             </details>
           </div>
         </section>

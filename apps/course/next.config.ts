@@ -3,6 +3,8 @@ import { basePath } from "./paths";
 
 const config: NextConfig = {
   basePath,
+  // Keep the numeric loopback origin identical for Google's authorization and token requests.
+  skipProxyUrlNormalize: process.env.AUTH_URL?.startsWith("http://127.0.0.1:") === true,
   // Distinguish the old lowercase address from the canonical course path.
   experimental: { caseSensitiveRoutes: true },
   async redirects() {

@@ -1,0 +1,23 @@
+name: lattelab-course-review
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: course
+      POSTGRES_PASSWORD: local-review
+      POSTGRES_DB: course
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - course-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U course -d course"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  inbox:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:58025:8025"
+volumes:
+  course-data:

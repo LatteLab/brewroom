@@ -776,3 +776,54 @@ footer p {
     justify-content: space-between;
   }
 }
+
+.desk { padding-block: 3rem 5rem; }
+.desk h1 { font-size: clamp(2.5rem, 6vw, 4.6rem); margin: .4em 0; }
+.desk h2 { font-size: 1.65rem; margin-block: 1.3em .5em; }
+.desk p, .desk form { margin-block: 1rem; }
+.desk button, .desk-links a { font: inherit; cursor: pointer; background: #385749; color: white; border: 0; border-radius: .4rem; padding: .65rem 1rem; }
+.desk label { display: grid; gap: .3rem; font-weight: 600; }
+.desk input, .desk textarea, .desk select { font: inherit; color: inherit; background: #fffdf7; border: 1px solid #aaa99e; padding: .6rem; border-radius: .35rem; width: 100%; min-width: 0; }
+.desk textarea { min-height: 5rem; }
+.desk-form, .desk-fields { display: grid; gap: 1rem; max-width: 48rem; }
+.desk-form button { justify-self: start; }
+.desk-links, .desk-row { display: flex; gap: .7rem; align-items: end; flex-wrap: wrap; margin-block: 1rem; }
+.desk details { padding: 1rem; border: 1px solid #cbc9bc; border-radius: .5rem; margin-block: .8rem; }
+.desk summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  margin: -.5rem 0;
+  list-style: none;
+  font-weight: 650;
+}
+.desk summary::-webkit-details-marker { display: none; }
+.desk summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: .5rem;
+  height: .5rem;
+  margin-inline: .25rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.desk details[open] > summary::after { transform: rotate(45deg); }
+.desk select {
+  appearance: none;
+  min-height: 44px;
+  padding-inline-end: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23294a3a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-size: 1rem;
+  background-position: right .75rem center;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+  .desk select { appearance: auto; background-image: none; }
+}
+.desk .secondary { background: #e5e6dc; color: #243b30; }
+.editor-shell { border: 0; padding: 0; min-width: 0; }
+.desk summary + *, .desk .desk-fields + button { margin-top: 1rem; }
+.desk button:disabled { opacity: .6; cursor: default; }

@@ -44,6 +44,10 @@ The landing page calls for an instructor login to update weekly dates, topics, s
 - **Media.** Support actual photo and video uploads. Use private object storage for originals and drafts, with short-lived upload authorization bound to the current team. Send larger files directly from the browser to storage. Start by proposing 10 MB per image, one 100 MB MP4 per team, and approved hosted-video links as an additional option. At ten teams, one full-size video each is about 1 GB of originals before images, revisions, or playback traffic. Staff should decide the real limits and retention from expected footage. Publish approved media with its revision and remove withdrawn media from public delivery. [Direct upload pattern](https://vercel.com/docs/vercel-blob/client-upload)
 - **Public and private responses.** Cache published course content and project revisions. Keep editable pages, drafts, sessions and private media responses out of shared caches. Use a dedicated cookie name scoped to the course and verified canonical host. Confirm that auth links return to the right course page on the public hostname.
 
+## Local implementation status
+
+The instructor release is ready for local review. It includes course-scoped email sign-in, optional verified Google sign-in, a staff-managed student roster with ten team slots, student assignment status, and a shared instructor draft with explicit publication. Staff can edit schedule materials, public course information and contacts, the project brief, syllabus link and announcements. The public site reads the published revision. A second instructor saving an outdated draft receives a conflict. Real Google OAuth, Resend delivery and main-domain proxy behavior for authenticated routes still need staging verification. Student project editing, media and archive review are the next separate release. [Local review instructions](README.md#review-login-and-instructor-editing-locally)
+
 ## Implementation and review milestones
 
 | Change | What we build | How staff can review it |

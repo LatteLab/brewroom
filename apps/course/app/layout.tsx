@@ -4,7 +4,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import "@fontsource/fraunces/latin-700.css";
 import "@fontsource/bricolage-grotesque/latin-600.css";
 import "./course.css";
-import { basePath, syllabus } from "../paths";
+import { basePath } from "../paths";
 import { CourseImage } from "../components/course-image";
 
 export const metadata: Metadata = {
@@ -57,9 +57,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <Link prefetch={false} href="/#overview">Overview</Link>
               <Link prefetch={false} href="/#schedule">Schedule</Link>
               <Link prefetch={false} href="/projects">Projects</Link>
-              <a className="syllabus-link" href={syllabus}>
+              <a className="syllabus-link" href={`${basePath}/materials/syllabus`}>
                 Syllabus <span aria-hidden="true">↗</span>
               </a>
+              <Link prefetch={false} href="/workspace">Sign in</Link>
             </nav>
           </div>
         </header>
