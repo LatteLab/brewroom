@@ -6,6 +6,7 @@ This repository is the source for both Vercel projects. The standalone `LatteLab
 
 - `apps/cafe` is the public website at lattelab.org. Read `apps/cafe/CLAUDE.md` and `AGENTS.md` for design and content guidance.
 - `apps/portal` is the member and admin app at app.lattelab.org. Read `apps/portal/CLAUDE.md` for auth, data, and workflow rules.
+- `apps/course` is the local MIT 6.S190 course preview. Run `pnpm dev:course` and open `http://127.0.0.1:3002/6s190`. See `apps/course/README.md` for its sources and checks.
 
 Use Node from `.nvmrc` and pnpm from `package.json#packageManager`. Install once at the root with `pnpm install --frozen-lockfile`. Commit only the root `pnpm-lock.yaml`. Keep each app's framework versions, configuration, and dependencies independent.
 

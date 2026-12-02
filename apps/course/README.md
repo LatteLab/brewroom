@@ -1,0 +1,12 @@
+# MIT 6.S190 · Engineering the Senses
+
+Local design preview for IAP 2027. From the repository root, run `pnpm install --frozen-lockfile` and `pnpm dev:course`. Open [the homepage](http://127.0.0.1:3002/6s190), [course projects](http://127.0.0.1:3002/6s190/projects), or [the sample project](http://127.0.0.1:3002/6s190/projects/color-of-a-cup). The course app serves its own Next.js assets under `/6s190`. A future launch under the main domain will need routing to the course deployment for that path and its descendants.
+
+Run `pnpm --filter @lattelab/course lint`, `pnpm --filter @lattelab/course typecheck`, and `pnpm --filter @lattelab/course build` at the root. The preview is static and needs no credentials. Schedule entries in `content.ts` use the tentative syllabus order. Confirm speaker assignments and the lecture sequence with staff before publication. The sample post describes a proposed experiment and includes no student results.
+
+## Content and imagery
+
+- [Course folder](https://drive.google.com/drive/folders/16ZVpdi3ffkyxNvOyHNgKpRlcqZj51_oy) and [web specification](https://docs.google.com/document/d/14lzjS8C_G2x5u1hikBM74DZPRv57o_4VfWVJ78LJTRs/edit) provide the course description, layout guidance, and example project topic.
+- [Syllabus](https://drive.google.com/file/d/1AZZvHn0Gcn26flrACwNkwyMwNJoMXAkv/view) is bundled under `public/syllabus.pdf`. Replace it when the teaching team issues an update.
+- The [instructor photos](https://drive.google.com/drive/folders/15cy2YGOoZWNlWhIXz5KimjzwjJN83WJZ) and [PEL logo](https://drive.google.com/file/d/17oYFjvGCYfvJRKXKg1R2yt0BHppjV7_D/view) are served as local WebP assets.
+- The Latte Lab marks and three November 2026 Taste the Rainbow photos come from Cafe's [brand assets](../cafe/public/brand) and [event gallery](../cafe/public/photos/events). These photos document the club event. Each course page identifies their context. The sample's experimental method is illustrative.

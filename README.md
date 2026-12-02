@@ -1,11 +1,12 @@
 # Brewroom
 
-Latte Lab's public website and member tools share one pnpm workspace. Each app has its own deployment and configuration.
+Latte Lab’s public website, member tools, and IAP course share one pnpm workspace. Cafe and Portal deploy independently. The course is in local design review.
 
 | App | Purpose | Local URL | Production |
 | --- | --- | --- | --- |
 | [Cafe](apps/cafe/README.md) | Public website, team, scrapbook, and joining the club | http://localhost:3000 | https://lattelab.org |
 | [Portal](apps/portal/README.md) | Member tools, admin-only POS and drink analytics, and event registration | http://localhost:3001 | https://app.lattelab.org |
+| [Course](apps/course/README.md) | MIT 6.S190 course site and project showcase | http://127.0.0.1:3002/6s190 | Local preview |
 
 ## First-time setup
 
@@ -34,9 +35,10 @@ Run these from the repository root.
 | --- | --- |
 | `pnpm dev:cafe` | Start Cafe on port 3000 |
 | `pnpm dev:portal` | Start the portal on port 3001 |
-| `pnpm build` | Build both apps; portal environment configuration is required |
-| `pnpm lint` | Lint both apps |
-| `pnpm typecheck` | Generate Next route types and check both apps |
+| `pnpm dev:course` | Start the local course preview on port 3002 at /6s190 |
+| `pnpm build` | Build all workspaces; portal environment configuration is required |
+| `pnpm lint` | Lint all apps |
+| `pnpm typecheck` | Generate Next route types and check all apps |
 | `pnpm test` | Run Cafe's gallery tests |
 | `pnpm --filter @lattelab/portal test:pos` | Run Portal's POS domain tests without external services |
 | `pnpm --filter @lattelab/portal test:pos:db` | Run POS transaction tests against a disposable loopback database; see [Portal setup](apps/portal/README.md#pos-order-logging-and-drink-analytics) |
