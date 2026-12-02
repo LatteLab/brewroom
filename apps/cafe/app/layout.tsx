@@ -34,7 +34,10 @@ export const metadata: Metadata = {
     siteName: "Latte Lab",
   },
   twitter: { card: "summary_large_image" },
-  icons: { icon: "/brand/logo.svg" },
+  icons: {
+    icon: "/favicon.ico",
+    apple: { url: "/apple-touch-icon.png", sizes: "512x512", type: "image/png" },
+  },
 };
 export const viewport: Viewport = { themeColor: "#f8f5ed" };
 export default function RootLayout({
@@ -66,7 +69,7 @@ export default function RootLayout({
               url: site.url,
               email: site.email,
               sameAs: [site.instagram],
-              logo: `${site.url}/brand/logo.svg`,
+              logo: `${site.url}/apple-touch-icon.png`,
             }),
           }}
         />

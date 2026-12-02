@@ -339,3 +339,7 @@ User requested a physical animated scrapbook, superseding the earlier continuous
 ## Mobile scrapbook hinge — 2026-11-21
 
 The single-sheet hinge supersedes the mobile slide and fade. Adjacent turns and chapter jumps use the same rotation around the punch line, with the destination mounted through the handoff. Each brass arch uses fixed-size artwork, with a front tip seated in the punch and a short return behind the paper.
+
+## Site and sender artwork · December 2, 2026
+
+The website and course use the original beaver-and-cup mark. The shared social card centers the wordmark and description. The square icon at `/apple-touch-icon.png` gives the mark room inside a circular sender avatar, and `/favicon.ico` supplies browser-sized versions. Mail providers can cache or select a sender image separately.

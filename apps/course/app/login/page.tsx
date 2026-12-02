@@ -25,7 +25,9 @@ export default async function Login({
         <p role="alert">
           {error === "AccessDenied"
             ? "Course access was denied. Try again with the Google account whose email is on the instructor list or student roster, or request an email link for that address."
-            : "Sign-in was unsuccessful. Try again or request a fresh email link."}
+            : error === "Verification"
+              ? "This email link has expired or was already used. Request a new link below and open the newest email."
+              : "Sign-in was unsuccessful. Try again or request a fresh email link."}
         </p>
       )}
       {googleEnabled && (
@@ -45,15 +47,15 @@ export default async function Login({
             "use server";
             try {
               await signIn("resend", {
+                redirect: false,
                 email: String(form.get("email")).trim().toLowerCase(),
                 redirectTo: `${basePath}/workspace`,
               });
             } catch (error) {
-              if (error instanceof AuthError && error.type === "AccessDenied")
-                redirect("/login?sent=1");
-              if (error instanceof AuthError) redirect("/login?error=email");
-              throw error;
+              if (!(error instanceof AuthError)) throw error;
+              if (error.type !== "AccessDenied") redirect("/login?error=email");
             }
+            redirect("/login?sent=1");
           }}
         >
           <label>

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     "Coffee as an Experimental Playground. An MIT EECS project-based course for IAP 2027.",
   openGraph: {
     images: [{
-      url: "https://lattelab.org/opengraph-image.png",
+      url: "https://lattelab.org/opengraph-image.png?v=2",
       type: "image/png",
       width: 1200,
       height: 630,
@@ -24,7 +24,10 @@ export const metadata: Metadata = {
     }],
   },
   twitter: { card: "summary_large_image" },
-  icons: { icon: `${basePath}/media/logo.svg` },
+  icons: {
+    icon: "https://lattelab.org/favicon.ico",
+    apple: { url: "https://lattelab.org/apple-touch-icon.png", sizes: "512x512", type: "image/png" },
+  },
 };
 
 function LatteLabLogo() {
