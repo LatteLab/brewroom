@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "@fontsource/fraunces/latin-700.css";
 import "@fontsource/young-serif/latin-400.css";
 import "./course.css";
@@ -75,6 +76,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </footer>
+        <SpeedInsights />
       </body>
     </html>
   );

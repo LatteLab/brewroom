@@ -6,6 +6,8 @@ Run `pnpm --filter @lattelab/course lint`, `pnpm --filter @lattelab/course typec
 
 See the [course delivery plan](PLAN.md) for remaining requirements and editing permissions, and the [Vercel launch runbook](DEPLOYMENT.md) for the proposed public rollout.
 
+Speed Insights is mounted in the shared course layout. View production Web Vitals in the [Course Speed Insights dashboard](https://vercel.com/dattran05s-projects/lattelab-course/speed-insights).
+
 ## Content and imagery
 
 - [Course folder](https://drive.google.com/drive/folders/16ZVpdi3ffkyxNvOyHNgKpRlcqZj51_oy) and [web specification](https://docs.google.com/document/d/14lzjS8C_G2x5u1hikBM74DZPRv57o_4VfWVJ78LJTRs/edit) provide the course description, layout guidance, and example project topic.
