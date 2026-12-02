@@ -31,7 +31,7 @@ The coursework lives on local branch `codex/course-first-pass`. Remote `main` la
 
 | Check on the Cafe host | Expected result |
 | --- | --- |
-| `/6S190`, `/6S190#schedule` | Course page and weekly table render with the correct logo, styles and fonts. |
+| `/6S190`, `/6S190#schedule` | Course page and weekly schedule render with the correct logo, styles and fonts. |
 | `/6s190/projects/color-of-a-cup?from=flyer` | Redirects once to the uppercase path on the same host and retains the query. The old lowercase schedule bookmark retains its fragment. |
 | `/6S190/projects`, a project deep link, and browser refresh | Projects load directly. Navigation stays under the public prefix. |
 | PDF, portraits, post photos and a Course JS/CSS chunk | Responses have the correct content type and load signed out. |

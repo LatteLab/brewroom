@@ -1,0 +1,75 @@
+import { weeks } from "../schedule";
+
+export function WeeklySchedule() {
+  return weeks.map((week) => (
+    <section
+      className="week"
+      key={week.week}
+      aria-labelledby={`week-${week.week}`}
+    >
+      <div className="week-title">
+        <p className="kicker">Week {week.week}</p>
+        <h3 id={`week-${week.week}`}>{week.focus}</h3>
+      </div>
+      <div>
+        {week.meetings.map((meeting) => {
+          const [day, date] = meeting.date.split(", ");
+          const speakers = meeting.sessions.flatMap((session) =>
+            session.speaker ? [session.speaker] : [],
+          );
+          return (
+            <div className="meeting" key={meeting.date}>
+              <p className="date">
+                {day}
+                <strong>{date}</strong>
+              </p>
+              <div>
+                <h4>{meeting.title}</h4>
+                <p className="meeting-description">{meeting.description}</p>
+                {speakers.length > 0 && (
+                  <p className="meeting-speakers">
+                    With {speakers.join(" · ")}
+                  </p>
+                )}
+                {meeting.sessions.map((session) => (
+                  <div className="meeting-resources" key={session.topic}>
+                    {session.slides?.map((item) => (
+                      <a
+                        key={item.href}
+                        href={item.href}
+                        aria-label={`${session.topic} slides: ${item.label}`}
+                      >
+                        Slides · {item.label}
+                      </a>
+                    ))}
+                    {session.readings?.map((item) => (
+                      <a
+                        key={item.href}
+                        href={item.href}
+                        aria-label={`${session.topic} optional reading: ${item.label}`}
+                      >
+                        Reading · {item.label}
+                      </a>
+                    ))}
+                    {session.assignment && (
+                      <span>
+                        Milestone ·{" "}
+                        {session.assignment.href ? (
+                          <a href={session.assignment.href}>
+                            {session.assignment.label}
+                          </a>
+                        ) : (
+                          session.assignment.label
+                        )}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  ));
+}

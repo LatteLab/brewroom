@@ -323,86 +323,73 @@ dd {
   font-size: 14px;
   color: var(--soft);
 }
-.schedule > .wrap {
-  container-type: inline-size;
+.week {
+  display: grid;
+  grid-template-columns: 0.86fr 1.5fr;
+  gap: 7%;
+  border-top: 1px solid #bbc3b4;
+  padding: 17px 0;
 }
-.schedule-scroll-hint {
-  display: none;
+.week:last-child {
+  border-bottom: 1px solid #bbc3b4;
 }
-@container (max-width: 761px) {
-  .schedule-scroll-hint {
-    display: block;
-    margin: 0 0 8px;
-    font-size: 12px;
-    color: var(--soft);
-  }
-  .schedule-table .meeting-date,
-  .schedule-table thead tr:first-child th:first-child {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    box-shadow: 1px 0 var(--line);
-  }
-  .schedule-table .meeting-date {
-    background: var(--paper);
-  }
+.week-title,
+.meeting {
+  padding: 8px 0;
 }
-.schedule-scroll {
-  overflow-x: auto;
-  border: 1px solid #c4ccbd;
-  border-radius: 5px;
-  background: var(--paper);
+.week-title h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 23px;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  margin-top: 5px;
 }
-.schedule-table {
-  border-spacing: 0;
-  width: 100%;
-  min-width: 760px;
-  font-size: 14px;
-  line-height: 1.45;
+.meeting {
+  display: grid;
+  grid-template-columns: 75px 1fr;
+  gap: 12px;
 }
-.schedule-table :is(th, td) {
-  padding: 11px 14px;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--line);
+.meeting + .meeting {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+  padding-top: 13px;
 }
-.schedule-table thead th {
-  background: var(--green);
-  color: white;
-  vertical-align: middle;
-  border-color: #57705e;
+.date {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--soft);
 }
-.schedule-table th[scope="colgroup"] {
-  text-align: center;
+.date strong {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
 }
-.schedule-table thead tr:nth-child(2) th {
-  font-size: 12px;
-  font-weight: 500;
+.meeting h4 {
+  font-size: 16px;
+  line-height: 1.4;
 }
-.schedule-table .week-band th {
-  background: #dfe6d8;
+.meeting-description {
+  margin-top: 4px;
+  color: #465445;
+  font-size: 15px;
+}
+.meeting-speakers,
+.meeting-resources {
+  font-size: 13px;
   color: var(--green);
 }
-.week-band span {
-  font: 600 11px var(--mono);
-  text-transform: uppercase;
-  margin-right: 14px;
+.meeting-speakers,
+.meeting-resources:not(:empty) {
+  margin-top: 7px;
 }
-.schedule-table th[scope="row"] {
-  width: 26%;
-  font-weight: 600;
+.meeting-resources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
-.schedule-table .meeting-date {
-  white-space: nowrap;
-  font: 12px/1.7 var(--mono);
-}
-.schedule-table ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.schedule-table li + li {
-  margin-top: 5px;
+.meeting-resources:empty {
+  display: none;
 }
 .person h3 {
   font-size: 16px;
@@ -706,6 +693,13 @@ footer p {
   }
   .section-top {
     display: block;
+  }
+  .week {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .meeting {
+    grid-template-columns: 56px 1fr;
   }
   .schedule-note {
     margin-top: 10px;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CourseImage } from "../components/course-image";
-import { ScheduleTable } from "../components/schedule-table";
+import { WeeklySchedule } from "../components/weekly-schedule";
 import { instructors } from "../content";
 import { syllabus } from "../paths";
 
@@ -102,14 +102,10 @@ export default function Home() {
               <h2 id="schedule-heading">Class schedule</h2>
             </div>
             <p className="schedule-note" id="schedule-note">
-              Topics and speakers are tentative. A dash means nothing is posted.
+              Topics and speakers are tentative.
             </p>
           </div>
-          <p className="schedule-scroll-hint">
-            Scroll across for materials and assignments{" "}
-            <span aria-hidden="true">→</span>
-          </p>
-          <ScheduleTable />
+          <WeeklySchedule />
         </div>
       </section>
       <div className="wrap">
