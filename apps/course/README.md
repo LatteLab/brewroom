@@ -4,6 +4,8 @@ Local design preview for IAP 2027. From the repository root, run `pnpm install -
 
 Run `pnpm --filter @lattelab/course lint`, `pnpm --filter @lattelab/course typecheck`, and `pnpm --filter @lattelab/course build` at the root. The preview is static and needs no credentials. The schedule in `schedule.ts` groups sessions by week and meeting date in the tentative syllabus order. Each session can include a speaker, slide and reading links, and an assignment title or link. A dash marks an empty field. Confirm speaker assignments and the lecture sequence with staff before publication. The sample post describes a proposed experiment and includes no student results.
 
+See the [course delivery plan](PLAN.md) for remaining requirements and editing permissions, and the [Vercel launch runbook](DEPLOYMENT.md) for the proposed public rollout.
+
 ## Content and imagery
 
 - [Course folder](https://drive.google.com/drive/folders/16ZVpdi3ffkyxNvOyHNgKpRlcqZj51_oy) and [web specification](https://docs.google.com/document/d/14lzjS8C_G2x5u1hikBM74DZPRv57o_4VfWVJ78LJTRs/edit) provide the course description, layout guidance, and example project topic.
