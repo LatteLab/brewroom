@@ -33,7 +33,7 @@ export function WeeklySchedule({ weeks }: { weeks: CourseContent["weeks"] }) {
                 )}
                 {meeting.sessions.map((session, index) => (
                   <div className="meeting-resources" key={index}>
-                    {meeting.sessions.length > 1 && <span>{session.topic}</span>}
+                    {session.topic !== meeting.title && <span>{session.topic}</span>}
                     {session.slides?.map((item) => (
                       <a
                         key={item.href}

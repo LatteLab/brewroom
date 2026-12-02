@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { CourseImage } from "../components/course-image";
 import { WeeklySchedule } from "../components/weekly-schedule";
-import { instructors } from "../content";
 import { publishedCourse } from "../lib/content-store";
 
 export default async function Home() {
@@ -109,7 +108,7 @@ export default async function Home() {
           </div>
           <div>
             <div className="people">
-              {instructors.map((person) => (
+              {course.instructors.map((person) => (
                 <div className="person" key={person.email}>
                   <CourseImage
                     file={person.photo + ".webp"}

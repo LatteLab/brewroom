@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { currentMember } from "../../lib/access";
+import { initialCourse } from "../../lib/course-content";
 import { publishedCourse } from "../../lib/content-store";
 import Link from "next/link";
 import { CourseImage } from "../../components/course-image";
@@ -7,7 +9,8 @@ import { sampleProject } from "../../paths";
 export const metadata: Metadata = { title: "Course projects" };
 
 export default async function Projects() {
-  const course = await publishedCourse();
+  const member = await currentMember();
+  const brief = member ? (await publishedCourse()).projectBrief : initialCourse.projectBrief;
   return (
     <div className="wrap projects">
       <p className="kicker">
@@ -16,7 +19,8 @@ export default async function Projects() {
       <h1>
         Course <em>projects</em>
       </h1>
-      <p className="lede">{course.projectBrief}</p>
+      {member && <h2>Project brief</h2>}
+      <p className="lede">{brief}</p>
       <Link prefetch={false} className="feature" href={sampleProject}>
         <CourseImage
           file="rainbow-cards.webp"
