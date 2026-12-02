@@ -44,9 +44,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <span className="course-number">6.S190</span>
             </a>
             <nav aria-label="Course navigation">
-              <Link href="/#overview">Overview</Link>
-              <Link href="/#schedule">Schedule</Link>
-              <Link href="/projects">Projects</Link>
+              <Link prefetch={false} href="/#overview">Overview</Link>
+              <Link prefetch={false} href="/#schedule">Schedule</Link>
+              <Link prefetch={false} href="/projects">Projects</Link>
               <a className="syllabus-link" href={syllabus}>
                 Syllabus <span aria-hidden="true">↗</span>
               </a>
@@ -57,7 +57,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <footer>
           <div className="wrap footer-inner">
             <div>
-              <Link href="/" className="footer-title">
+              <Link prefetch={false} href="/" className="footer-title">
                 Engineering the Senses
               </Link>
               <p>MIT EECS · 6.S190 · IAP 2027</p>
@@ -76,7 +76,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </footer>
-        <SpeedInsights />
+        <SpeedInsights
+          {...(process.env.VERCEL_ENV === "production" && {
+            scriptSrc: `${basePath}/speed-insights/script.js`,
+            endpoint: `${basePath}/speed-insights/vitals`,
+          })}
+        />
       </body>
     </html>
   );

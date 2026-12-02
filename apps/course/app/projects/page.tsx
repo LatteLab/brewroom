@@ -19,7 +19,7 @@ export default function Projects() {
         and share what they learn. The final showcase brings together
         experiments, prototypes, and tasting experiences.
       </p>
-      <Link className="feature" href={sampleProject}>
+      <Link prefetch={false} className="feature" href={sampleProject}>
         <CourseImage
           file="rainbow-cards.webp"
           alt="A cup of coffee beside a spread of illustrated tasting cards."

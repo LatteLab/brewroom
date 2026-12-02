@@ -6,7 +6,7 @@ Run `pnpm --filter @lattelab/course lint`, `pnpm --filter @lattelab/course typec
 
 See the [course delivery plan](PLAN.md) for remaining requirements and editing permissions, and the [Vercel launch runbook](DEPLOYMENT.md) for public routing and release checks.
 
-Speed Insights is mounted in the shared course layout. View production Web Vitals in the [Course Speed Insights dashboard](https://vercel.com/dattran05s-projects/lattelab-course/speed-insights).
+Course navigation loads pages on click because the Cafe proxy does not serve Next.js segment prefetches. In production the shared layout loads Speed Insights through `/6S190/speed-insights/`, which forwards the script and vitals to the Course project. View production Web Vitals in the [Course Speed Insights dashboard](https://vercel.com/dattran05s-projects/lattelab-course/speed-insights).
 
 ## Content and imagery
 
