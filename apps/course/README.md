@@ -10,6 +10,7 @@ Course navigation loads pages on click because the Cafe proxy does not serve Nex
 
 ## Content and imagery
 
+- Course and project links share Cafe’s [social preview image](https://lattelab.org/opengraph-image.png). Cafe owns the artwork, and each course page supplies its own title.
 - [Course folder](https://drive.google.com/drive/folders/16ZVpdi3ffkyxNvOyHNgKpRlcqZj51_oy) and [web specification](https://docs.google.com/document/d/14lzjS8C_G2x5u1hikBM74DZPRv57o_4VfWVJ78LJTRs/edit) provide the course description, layout guidance, and example project topic.
 - [Syllabus](https://drive.google.com/file/d/1AZZvHn0Gcn26flrACwNkwyMwNJoMXAkv/view) is bundled under `public/syllabus.pdf`. Replace it when the teaching team issues an update.
 - The [instructor photos](https://drive.google.com/drive/folders/15cy2YGOoZWNlWhIXz5KimjzwjJN83WJZ) and [PEL logo](https://drive.google.com/file/d/17oYFjvGCYfvJRKXKg1R2yt0BHppjV7_D/view) are served as local WebP assets.
