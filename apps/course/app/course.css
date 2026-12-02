@@ -776,3 +776,6 @@ footer p {
 .desk details { padding: 1rem; border: 1px solid #cbc9bc; border-radius: .5rem; margin-block: .8rem; }
 .desk summary { cursor: pointer; font-weight: 650; }
 .desk .secondary { background: #e5e6dc; color: #243b30; }
+.editor-shell { border: 0; padding: 0; min-width: 0; }
+.desk summary + *, .desk .desk-fields + button { margin-top: 1rem; }
+.desk button:disabled { opacity: .6; cursor: default; }

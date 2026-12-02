@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { publishedCourse } from "../../lib/content-store";
 import Link from "next/link";
 import { CourseImage } from "../../components/course-image";
 import { sampleProject } from "../../paths";
 
 export const metadata: Metadata = { title: "Course projects" };
 
-export default function Projects() {
+export default async function Projects() {
+  const course = await publishedCourse();
   return (
     <div className="wrap projects">
       <p className="kicker">
@@ -14,11 +16,7 @@ export default function Projects() {
       <h1>
         Course <em>projects</em>
       </h1>
-      <p className="lede">
-        Teams of two to four will investigate a sensory question, try a method,
-        and share what they learn. The final showcase brings together
-        experiments, prototypes, and tasting experiences.
-      </p>
+      <p className="lede">{course.projectBrief}</p>
       <Link prefetch={false} className="feature" href={sampleProject}>
         <CourseImage
           file="rainbow-cards.webp"

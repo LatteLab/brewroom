@@ -1,6 +1,6 @@
-import { weeks } from "../schedule";
+import type { CourseContent } from "../lib/course-content";
 
-export function WeeklySchedule() {
+export function WeeklySchedule({ weeks }: { weeks: CourseContent["weeks"] }) {
   return weeks.map((week) => (
     <section
       className="week"
@@ -12,16 +12,16 @@ export function WeeklySchedule() {
         <h3 id={`week-${week.week}`}>{week.focus}</h3>
       </div>
       <div>
-        {week.meetings.map((meeting) => {
+        {week.meetings.map((meeting, index) => {
           const [day, date] = meeting.date.split(", ");
           const speakers = meeting.sessions.flatMap((session) =>
             session.speaker ? [session.speaker] : [],
           );
           return (
-            <div className="meeting" key={meeting.date}>
+            <div className="meeting" key={index}>
               <p className="date">
-                {day}
-                <strong>{date}</strong>
+                {date ? day : null}
+                <strong>{date ?? day}</strong>
               </p>
               <div>
                 <h4>{meeting.title}</h4>
@@ -31,8 +31,9 @@ export function WeeklySchedule() {
                     With {speakers.join(" · ")}
                   </p>
                 )}
-                {meeting.sessions.map((session) => (
-                  <div className="meeting-resources" key={session.topic}>
+                {meeting.sessions.map((session, index) => (
+                  <div className="meeting-resources" key={index}>
+                    {meeting.sessions.length > 1 && <span>{session.topic}</span>}
                     {session.slides?.map((item) => (
                       <a
                         key={item.href}
