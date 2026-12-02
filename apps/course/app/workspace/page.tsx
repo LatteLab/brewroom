@@ -19,6 +19,7 @@ export default async function Workspace() {
       {member.role === "instructor" ? (
         <nav className="desk-links">
           <Link href="/instructor">Edit course content</Link>
+          <Link href="/instructor/access">Manage instructor access</Link>
           <Link href="/instructor/roster">Manage student roster</Link>
         </nav>
       ) : (
