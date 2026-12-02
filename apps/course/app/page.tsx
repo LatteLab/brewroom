@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CourseImage } from "../components/course-image";
-import { instructors, weeks } from "../content";
+import { ScheduleTable } from "../components/schedule-table";
+import { instructors } from "../content";
 import { syllabus } from "../paths";
 
 export default function Home() {
@@ -98,40 +99,13 @@ export default function Home() {
           <div className="section-top">
             <div>
               <p className="kicker">January 2027</p>
-              <h2>Class schedule</h2>
+              <h2 id="schedule-heading">Class schedule</h2>
             </div>
-            <p className="schedule-note">
-              Tentative schedule · Lecture order may change.
+            <p className="schedule-note" id="schedule-note">
+              Topics and speakers are tentative. A dash means nothing is posted.
             </p>
           </div>
-          <div className="weeks">
-            {weeks.map((w) => (
-              <section
-                className="week"
-                key={w.week}
-                aria-labelledby={`week-${w.week}`}
-              >
-                <div className="week-title">
-                  <p className="kicker">Week {w.week}</p>
-                  <h3 id={`week-${w.week}`}>{w.focus}</h3>
-                </div>
-                <div>
-                  {w.meetings.map((m) => (
-                    <div key={m.date} className="meeting">
-                      <p className="date">
-                        {m.day}
-                        <strong>{m.date}</strong>
-                      </p>
-                      <div>
-                        <h4>{m.topic}</h4>
-                        <p>{m.detail}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
+          <ScheduleTable />
         </div>
       </section>
       <div className="wrap">

@@ -2,7 +2,7 @@
 
 Local design preview for IAP 2027. From the repository root, run `pnpm install --frozen-lockfile` and `pnpm dev:course`. Open [the homepage](http://127.0.0.1:3002/6S190), [course projects](http://127.0.0.1:3002/6S190/projects), or [the sample project](http://127.0.0.1:3002/6S190/projects/color-of-a-cup). The course app serves its own Next.js assets under `/6S190`. A future launch under the main domain will need routing to the course deployment for that path and its descendants.
 
-Run `pnpm --filter @lattelab/course lint`, `pnpm --filter @lattelab/course typecheck`, and `pnpm --filter @lattelab/course build` at the root. The preview is static and needs no credentials. Schedule entries in `content.ts` use the tentative syllabus order. Confirm speaker assignments and the lecture sequence with staff before publication. The sample post describes a proposed experiment and includes no student results.
+Run `pnpm --filter @lattelab/course lint`, `pnpm --filter @lattelab/course typecheck`, and `pnpm --filter @lattelab/course build` at the root. The preview is static and needs no credentials. The schedule in `schedule.ts` groups sessions by week and meeting date in the tentative syllabus order. Each session can include a speaker, slide and reading links, and an assignment title or link. A dash marks an empty field. Confirm speaker assignments and the lecture sequence with staff before publication. The sample post describes a proposed experiment and includes no student results.
 
 ## Content and imagery
 
