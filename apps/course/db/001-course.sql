@@ -21,4 +21,26 @@ CREATE TABLE IF NOT EXISTS course_content (
   id integer PRIMARY KEY CHECK (id = 1), revision integer NOT NULL,
   draft jsonb NOT NULL, published jsonb NOT NULL
 );
+
+-- Course reads and writes run on the server through the table owner's connection.
+ALTER TABLE "user" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE account ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "verificationToken" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE students ENABLE ROW LEVEL SECURITY;
+ALTER TABLE course_content ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE "user", account, "verificationToken", students, course_content FROM PUBLIC;
+-- Supabase may grant these API roles privileges by default. Docker Postgres has neither role.
+DO $$
+DECLARE api_role name;
+BEGIN
+  FOR api_role IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')
+  LOOP
+    EXECUTE format(
+      'REVOKE ALL ON TABLE "user", account, "verificationToken", students, course_content FROM %I',
+      api_role
+    );
+  END LOOP;
+END;
+$$;
 COMMIT;
