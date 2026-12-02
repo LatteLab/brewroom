@@ -19,6 +19,12 @@ Course navigation loads pages on click because the Cafe proxy does not serve Nex
 
 The instructor allowlist is a comma-separated `COURSE_INSTRUCTOR_EMAILS` value. Staff can add and remove students and assign teams through the roster. The course uses Portal’s Auth.js Google and email sign-in pattern with course-owned identities, roster, sessions and session secret. For hosted verification, set the Course database URL, secret and public auth URL, configure a verified Resend sender and/or Google client, and register the Google callback at `/6S190/api/auth/callback/google`. Review the public-domain callback and instructor publishing flow in staging before release. Signed-in students can see their team assignment and read the published working brief on Projects. Signed-out visitors see the original introduction and sample. Project authoring and media uploads are later milestones.
 
+## Supabase project connection
+
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `apps/course/.env.local` to use the browser and server clients in `lib/supabase`. The registry also supplies a Supabase Auth session helper. Course routes use Auth.js for Google and email sign-in, so the helper is outside the request path.
+
+The roster, instructor edits, and Auth.js adapter read `COURSE_DATABASE_URL`. Local review uses Docker Postgres. To point a hosted Course deployment at Supabase Postgres, open the project's **Connect** dialog, choose the transaction pooler, and save the connection string with its database password as the server-only `COURSE_DATABASE_URL` on that deployment. Use a course-owned database. Before applying `db/001-course.sql` there, restrict Data API access to the course tables, which include login tokens and unpublished drafts. [Supabase Postgres connections](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Data API access controls](https://supabase.com/docs/guides/api/securing-your-api)
+
 ## Test email sign-in with a real inbox
 
 Set `COURSE_LOCAL_INBOX=0`, `AUTH_RESEND_KEY` and `EMAIL_FROM` in the Course app’s private environment. Use a sender on a domain verified in the Resend account for that key. Resend’s default `onboarding@resend.dev` sender supports tests to the account owner’s email only. [Resend sender verification](https://resend.com/domains)
