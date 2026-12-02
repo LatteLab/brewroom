@@ -88,7 +88,7 @@ export default function Home() {
               background are welcome, and you can participate without drinking
               coffee or consuming caffeine.
             </p>
-            <Link className="text-link" href="/projects">
+            <Link prefetch={false} className="text-link" href="/projects">
               Explore course projects <span aria-hidden="true">→</span>
             </Link>
           </div>

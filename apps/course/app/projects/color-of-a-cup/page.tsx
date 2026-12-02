@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function ColorOfACup() {
   return (
     <article className="wrap article">
-      <Link className="back" href="/projects">
+      <Link prefetch={false} className="back" href="/projects">
         <span aria-hidden="true">←</span> Course projects
       </Link>
       <header className="article-title">
@@ -95,7 +95,7 @@ export default function ColorOfACup() {
               tasting, and one change the team would make for a second round.
             </p>
           </section>
-          <Link className="text-link" href="/projects">
+          <Link prefetch={false} className="text-link" href="/projects">
             Back to course projects <span aria-hidden="true">→</span>
           </Link>
         </div>
