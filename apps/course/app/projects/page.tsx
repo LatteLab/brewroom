@@ -12,7 +12,7 @@ export default function Projects() {
         Engineering the Senses <span>/</span> IAP 2027
       </p>
       <h1>
-        Course <em>projects</em>
+        Course projects
       </h1>
       <p className="lede">
         Teams of two to four will investigate a sensory question, try a method,
