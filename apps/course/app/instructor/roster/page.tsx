@@ -29,7 +29,7 @@ async function changeRoster(data: FormData) {
 }
 
 function TeamSelect({ team }: { team: number | null }) {
-  return <label>Team<select name="team" defaultValue={team ?? ""}>
+  return <label>Team<select aria-label="Team" name="team" defaultValue={team ?? ""}>
     <option value="">Unassigned</option>
     {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>Team {i + 1}</option>)}
   </select></label>;

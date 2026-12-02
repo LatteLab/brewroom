@@ -46,6 +46,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
   ],
   pages: { signIn: `${basePath}/login`, error: `${basePath}/login`, verifyRequest: `${basePath}/login?sent=1` },
   callbacks: {
+    redirect({ url, baseUrl }) {
+      const origin = new URL(process.env.AUTH_URL || baseUrl).origin;
+      const target = new URL(url, origin);
+      // All course sign-ins land in the workspace. Sign-out returns to the login form.
+      const path = target.pathname === `${basePath}/login` ? "login" : "workspace";
+      return `${origin}${basePath}/${path}`;
+    },
     async signIn({ user, account, profile }) {
       if (account?.provider === "google" && profile?.email_verified !== true) return false;
       return Boolean(user.email && await membership(user.email));
