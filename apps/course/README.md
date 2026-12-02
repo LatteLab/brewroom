@@ -13,7 +13,7 @@ Course navigation loads pages on click because the Cafe proxy does not serve Nex
 1. From the repository root, run `docker compose -f apps/course/compose.yaml up -d --wait`. This starts a course-only Postgres volume and a local email inbox bound to loopback.
 2. For a fresh checkout, copy `apps/course/.env.example` to `apps/course/.env.local`. Set `AUTH_SECRET` to the output of `openssl rand -hex 32`. Keep any existing local file. The host and port in `AUTH_URL` must match the browser address.
 3. Initialize the local schema with `docker compose -f apps/course/compose.yaml exec -T db psql -v ON_ERROR_STOP=1 -U course -d course < apps/course/db/001-course.sql`. This can be repeated with the existing schema and data. Start the app with `pnpm dev:course` (port 3002), or `pnpm --filter @lattelab/course exec next dev --hostname 127.0.0.1 --port 3012` with a matching `AUTH_URL`.
-4. Open `/6S190/login` and request a link for `instructor@example.test`. Open the [local inbox](http://127.0.0.1:58025), select the newest message, and follow its single-use link within 15 minutes. Local delivery is available in loopback development with `COURSE_LOCAL_INBOX=1`.
+4. Open `/6S190/login` and request a link for `instructor@example.test`. Open the [local inbox](http://127.0.0.1:58025), select the newest message, and open its link within 15 minutes. Select **Continue to workspace** to redeem it. Local delivery is available in loopback development with `COURSE_LOCAL_INBOX=1`.
 5. In **Manage student roster**, add a test email and choose a team (1–10) or leave it unassigned. Open a second browser profile and sign in as that student. Check the team status, change the team, and remove access. Each private request rechecks membership.
 6. In **Edit course content**, expand a week, meeting, and session to change speakers or attach slides, readings, or assignments. Edit the public course copy, instructor names and public contacts, office hours, syllabus PDF link, project brief, and dated announcements in their sections. **Save draft** persists edits for instructors. **Preview changes** shows the pending text and schedule. **Publish changes** updates the public site. An outdated editor must reload before it can overwrite a newer revision.
 
@@ -31,7 +31,7 @@ To connect a deployment, open the course project's **Connect** dialog, choose th
 
 Set `COURSE_LOCAL_INBOX=0`, `AUTH_RESEND_KEY` and `EMAIL_FROM` in the Course app’s private environment. Use a sender on a domain verified in the Resend account for that key. Resend’s default `onboarding@resend.dev` sender supports tests to the account owner’s email only. [Resend sender verification](https://resend.com/domains)
 
-Request the link from the local course login using an allowlisted instructor address or enrolled student address. Open the message on the computer running the course preview because the callback points to its local server. Resend delivers the email. Auth.js stores the verification token in the course database, validates the link and creates the course session.
+Request the link from the local course login using an allowlisted instructor address or enrolled student address. Open the message on the computer running the course preview because the callback points to its local server. Opening the email link shows a confirmation page. Selecting **Continue to workspace** redeems the single-use token and creates the course session. Automated previews can load the confirmation page without signing in.
 
 ## Google sign-in with the shared Latte Lab client
 
