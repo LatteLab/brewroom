@@ -55,7 +55,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
   },
   providers: [
     ...(googleEnabled
-      ? [Google({ allowDangerousEmailAccountLinking: true })]
+      ? [Google({
+          allowDangerousEmailAccountLinking: true,
+          authorization: { params: { prompt: "select_account" } },
+        })]
       : []),
     ...(emailEnabled
       ? [

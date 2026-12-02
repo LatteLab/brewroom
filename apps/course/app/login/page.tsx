@@ -18,13 +18,14 @@ export default async function Login({
       <p>Use the email address on the course roster.</p>
       {sent && (
         <p role="status">
-          If your address is on the roster, check your inbox for a sign-in link.
+          If your address has course access, check {localInbox ? "the local review inbox" : "your email"} for a single-use link. It expires in 15 minutes.
         </p>
       )}
       {error && (
         <p role="alert">
-          Sign-in was unsuccessful. Check your course address or request a fresh
-          link.
+          {error === "AccessDenied"
+            ? "Course access was denied. Try again with the Google account whose email is on the instructor list or student roster, or request an email link for that address."
+            : "Sign-in was unsuccessful. Try again or request a fresh email link."}
         </p>
       )}
       {googleEnabled && (
@@ -34,7 +35,7 @@ export default async function Login({
             await signIn("google", { redirectTo: `${basePath}/workspace` });
           }}
         >
-          <button>Continue with Google</button>
+          <button>{error === "AccessDenied" ? "Choose another Google account" : "Continue with Google"}</button>
         </form>
       )}
       {emailEnabled && (
