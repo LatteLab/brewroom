@@ -34,14 +34,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </a>
         <header className="site-header">
           <div className="wrap header-row">
-            <Link
+            <a
               className="brand"
-              aria-label="Latte Lab, course home"
-              href="/"
+              aria-label="Latte Lab home"
+              href="https://lattelab.org"
             >
               <LatteLabLogo />
               <span className="course-number">6.S190</span>
-            </Link>
+            </a>
             <nav aria-label="Course navigation">
               <Link href="/#overview">Overview</Link>
               <Link href="/#schedule">Schedule</Link>
