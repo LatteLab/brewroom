@@ -17,7 +17,18 @@ Course navigation loads pages on click because the Cafe proxy does not serve Nex
 5. In **Manage student roster**, add a test email and choose a team (1–10) or leave it unassigned. Open a second browser profile and sign in as that student. Check the team status, change the team, and remove access. Each private request rechecks membership.
 6. In **Edit course content**, expand a week, meeting, and session to change speakers or attach slides, readings, or assignments. Edit the public course copy, instructor names and public contacts, office hours, syllabus PDF link, project brief, and dated announcements in their sections. **Save draft** persists edits for instructors. **Preview changes** shows the pending text and schedule. **Publish changes** updates the public site. An outdated editor must reload before it can overwrite a newer revision.
 
-The instructor allowlist is a comma-separated `COURSE_INSTRUCTOR_EMAILS` value. Staff can add and remove students and assign teams through the roster. The course uses Portal’s Auth.js Google and email sign-in pattern with course-owned identities, roster, credentials and sessions. For hosted verification, set the Course database URL, secret and public auth URL, configure a verified Resend sender and/or Google client, and register the Google callback at `/6S190/api/auth/callback/google`. Review the public-domain callback and instructor publishing flow in staging before release. Signed-in students can see their team assignment and read the published working brief on Projects. Signed-out visitors see the original introduction and sample. Project authoring and media uploads are later milestones.
+The instructor allowlist is a comma-separated `COURSE_INSTRUCTOR_EMAILS` value. Staff can add and remove students and assign teams through the roster. The course uses Portal’s Auth.js Google and email sign-in pattern with course-owned identities, roster, sessions and session secret. For hosted verification, set the Course database URL, secret and public auth URL, configure a verified Resend sender and/or Google client, and register the Google callback at `/6S190/api/auth/callback/google`. Review the public-domain callback and instructor publishing flow in staging before release. Signed-in students can see their team assignment and read the published working brief on Projects. Signed-out visitors see the original introduction and sample. Project authoring and media uploads are later milestones.
+
+## Google sign-in with the shared Latte Lab client
+
+Course and Portal can use the same Google Web application client and consent screen. Supply its client ID and secret to Course through its private environment. Configure the course's own `AUTH_SECRET`, database and instructor allowlist independently. In Google Auth Platform → **Clients**, add the exact course callback under **Authorized redirect URIs** alongside the Portal entries. [Google OAuth client settings](https://console.cloud.google.com/auth/clients)
+
+| Environment | Course callback |
+| --- | --- |
+| Local review on port 3012 | `http://127.0.0.1:3012/6S190/api/auth/callback/google` |
+| Production on the main domain | `https://lattelab.org/6S190/api/auth/callback/google` |
+
+Use the host and port from the course's `AUTH_URL` for other development or staging addresses. If the client uses an external consent screen in Testing, add the Google accounts under **Audience → Test users**. Open the local login in a private browser window and select **Continue with Google**. The verified Google email must match either an address in `COURSE_INSTRUCTOR_EMAILS` or a student roster entry. Staff profile edits do not grant access. Test the live course callback through the public domain before rolling out login. [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect)
 
 ## Content and imagery
 
