@@ -60,6 +60,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <a className="syllabus-link" href={syllabus}>
                 Syllabus <span aria-hidden="true">↗</span>
               </a>
+              <Link prefetch={false} href="/workspace">Sign in</Link>
             </nav>
           </div>
         </header>
