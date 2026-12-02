@@ -49,7 +49,7 @@ Add dependencies to the app that needs them, for example `pnpm --filter @lattela
 
 Both apps use Google fonts through Next.js. The first build needs network access to fetch fonts.
 
-CI checks both apps' lint, types, and builds, and runs Cafe's tests. POS tests currently run separately; passing CI does not establish that POS transaction tests ran.
+CI checks all three apps' lint, types, and builds, and runs Cafe's tests. POS tests currently run separately; passing CI does not establish that POS transaction tests ran.
 
 ## Contributing
 
