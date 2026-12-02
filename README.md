@@ -6,7 +6,7 @@ Latte Lab’s public website, member tools, and IAP course share one pnpm worksp
 | --- | --- | --- | --- |
 | [Cafe](apps/cafe/README.md) | Public website, team, scrapbook, and joining the club | http://localhost:3000 | https://lattelab.org |
 | [Portal](apps/portal/README.md) | Member tools, admin-only POS and drink analytics, and event registration | http://localhost:3001 | https://app.lattelab.org |
-| [Course](apps/course/README.md) | MIT 6.S190 course site and project showcase | http://127.0.0.1:3002/6s190 | Local preview |
+| [Course](apps/course/README.md) | MIT 6.S190 course site and project showcase | http://127.0.0.1:3002/6S190 | Local preview |
 
 ## First-time setup
 
@@ -35,7 +35,7 @@ Run these from the repository root.
 | --- | --- |
 | `pnpm dev:cafe` | Start Cafe on port 3000 |
 | `pnpm dev:portal` | Start the portal on port 3001 |
-| `pnpm dev:course` | Start the local course preview on port 3002 at /6s190 |
+| `pnpm dev:course` | Start the local course preview on port 3002 at /6S190 |
 | `pnpm build` | Build all workspaces; portal environment configuration is required |
 | `pnpm lint` | Lint all apps |
 | `pnpm typecheck` | Generate Next route types and check all apps |

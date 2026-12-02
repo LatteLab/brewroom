@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import "@fontsource/fraunces/latin-700.css";
 import "@fontsource/young-serif/latin-400.css";
 import "./course.css";
 import { basePath, syllabus } from "../paths";
@@ -15,6 +16,15 @@ export const metadata: Metadata = {
   icons: { icon: `${basePath}/media/logo.svg` },
 };
 
+function LatteLabLogo() {
+  return (
+    <span className="latte-logo">
+      <CourseImage file="logo.svg" width={43} height={43} alt="" />
+      latte lab.
+    </span>
+  );
+}
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
@@ -29,13 +39,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               aria-label="Latte Lab, course home"
               href="/"
             >
-              <CourseImage
-                file="wordmark.svg"
-                width={100}
-                height={29}
-                alt="Latte Lab"
-              />
-              <span>6.S190</span>
+              <LatteLabLogo />
+              <span className="course-number">6.S190</span>
             </Link>
             <nav aria-label="Course navigation">
               <Link href="/#overview">Overview</Link>
@@ -58,12 +63,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </div>
             <div className="partners">
               <a href="https://lattelab.org">
-                <CourseImage
-                  file="wordmark.svg"
-                  width={92}
-                  height={27}
-                  alt="Latte Lab"
-                />
+                <LatteLabLogo />
               </a>
               <span aria-hidden="true">×</span>
               <CourseImage
