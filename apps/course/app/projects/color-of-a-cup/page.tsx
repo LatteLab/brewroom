@@ -17,7 +17,7 @@ export default function ColorOfACup() {
           Engineering the Senses <span>/</span> Sample project
         </p>
         <h1>
-          The color <em>of a cup</em>
+          The color of a cup
         </h1>
         <p className="lede">
           Could the color around a cup change how sweet the same coffee tastes?
