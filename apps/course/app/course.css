@@ -381,6 +381,29 @@ dd {
   flex-wrap: wrap;
   gap: 4px 16px;
 }
+.session-topic {
+  flex-basis: 100%;
+  border-inline-start: 2px solid #a8b5a2;
+  padding-inline-start: 9px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+.session-milestone {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+.milestone-label {
+  display: inline-block;
+  margin-inline-end: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #e9e1d1;
+  color: #65432e;
+  font: 600 10px/1.65 var(--mono);
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
 .meeting-resources:empty {
   display: none;
 }

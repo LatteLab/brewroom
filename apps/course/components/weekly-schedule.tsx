@@ -33,6 +33,9 @@ export function WeeklySchedule() {
                 )}
                 {meeting.sessions.map((session) => (
                   <div className="meeting-resources" key={session.topic}>
+                    {session.topic !== meeting.title && (
+                      <strong className="session-topic">{session.topic}</strong>
+                    )}
                     {session.slides?.map((item) => (
                       <a
                         key={item.href}
@@ -52,8 +55,8 @@ export function WeeklySchedule() {
                       </a>
                     ))}
                     {session.assignment && (
-                      <span>
-                        Milestone ·{" "}
+                      <span className="session-milestone">
+                        <strong className="milestone-label">Milestone</strong>{" "}
                         {session.assignment.href ? (
                           <a href={session.assignment.href}>
                             {session.assignment.label}
