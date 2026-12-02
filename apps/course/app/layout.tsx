@@ -1,0 +1,81 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import "@fontsource/fraunces/latin-700.css";
+import "@fontsource/young-serif/latin-400.css";
+import "./course.css";
+import { basePath, syllabus } from "../paths";
+import { CourseImage } from "../components/course-image";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Engineering the Senses · MIT 6.S190",
+    template: "%s · MIT 6.S190",
+  },
+  description:
+    "Coffee as an Experimental Playground. An MIT EECS project-based course for IAP 2027.",
+  icons: { icon: `${basePath}/media/logo.svg` },
+};
+
+function LatteLabLogo() {
+  return (
+    <span className="latte-logo">
+      <CourseImage file="logo.svg" width={43} height={43} alt="" />
+      latte lab.
+    </span>
+  );
+}
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <a className="skip" href="#main">
+          Skip to content
+        </a>
+        <header className="site-header">
+          <div className="wrap header-row">
+            <a
+              className="brand"
+              aria-label="Latte Lab home"
+              href="https://lattelab.org"
+            >
+              <LatteLabLogo />
+              <span className="course-number">6.S190</span>
+            </a>
+            <nav aria-label="Course navigation">
+              <Link href="/#overview">Overview</Link>
+              <Link href="/#schedule">Schedule</Link>
+              <Link href="/projects">Projects</Link>
+              <a className="syllabus-link" href={syllabus}>
+                Syllabus <span aria-hidden="true">↗</span>
+              </a>
+            </nav>
+          </div>
+        </header>
+        <main id="main">{children}</main>
+        <footer>
+          <div className="wrap footer-inner">
+            <div>
+              <Link href="/" className="footer-title">
+                Engineering the Senses
+              </Link>
+              <p>MIT EECS · 6.S190 · IAP 2027</p>
+            </div>
+            <div className="partners">
+              <a href="https://lattelab.org">
+                <LatteLabLogo />
+              </a>
+              <span aria-hidden="true">×</span>
+              <CourseImage
+                file="pel.webp"
+                width={52}
+                height={52}
+                alt="Perceptual Engineering Lab"
+              />
+            </div>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}
