@@ -105,6 +105,10 @@ export default function Home() {
               Topics and speakers are tentative. A dash means nothing is posted.
             </p>
           </div>
+          <p className="schedule-scroll-hint">
+            Scroll across for materials and assignments{" "}
+            <span aria-hidden="true">→</span>
+          </p>
           <ScheduleTable />
         </div>
       </section>
