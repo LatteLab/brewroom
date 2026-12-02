@@ -33,7 +33,9 @@ export function WeeklySchedule({ weeks }: { weeks: CourseContent["weeks"] }) {
                 )}
                 {meeting.sessions.map((session, index) => (
                   <div className="meeting-resources" key={index}>
-                    {session.topic !== meeting.title && <span>{session.topic}</span>}
+                    {session.topic !== meeting.title && (
+                      <strong className="session-topic">{session.topic}</strong>
+                    )}
                     {session.slides?.map((item) => (
                       <a
                         key={item.href}
@@ -53,8 +55,8 @@ export function WeeklySchedule({ weeks }: { weeks: CourseContent["weeks"] }) {
                       </a>
                     ))}
                     {session.assignment && (
-                      <span>
-                        Milestone ·{" "}
+                      <span className="session-milestone">
+                        <strong className="milestone-label">Milestone</strong>{" "}
                         {session.assignment.href ? (
                           <a href={session.assignment.href}>
                             {session.assignment.label}
