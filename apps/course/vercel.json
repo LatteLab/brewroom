@@ -5,6 +5,6 @@
     { "source": "/6s190/:path+", "destination": "/6S190/:path+", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/6S190/speed-insights/:file(script\\.js|vitals)", "destination": "/_vercel/speed-insights/:file" }
+    { "source": "/6S190/speed-insights/:file(script\\.js|vitals)", "destination": "https://lattelab-course.vercel.app/_vercel/speed-insights/:file" }
   ]
 }

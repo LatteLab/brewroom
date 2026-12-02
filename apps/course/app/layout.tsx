@@ -77,7 +77,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </footer>
         <SpeedInsights
-          {...(process.env.VERCEL && {
+          {...(process.env.VERCEL_ENV === "production" && {
             scriptSrc: `${basePath}/speed-insights/script.js`,
             endpoint: `${basePath}/speed-insights/vitals`,
           })}
