@@ -19,6 +19,12 @@ Course navigation loads pages on click because the Cafe proxy does not serve Nex
 
 The instructor allowlist is a comma-separated `COURSE_INSTRUCTOR_EMAILS` value. Staff can add and remove students and assign teams through the roster. The course uses Portal’s Auth.js Google and email sign-in pattern with course-owned identities, roster, sessions and session secret. For hosted verification, set the Course database URL, secret and public auth URL, configure a verified Resend sender and/or Google client, and register the Google callback at `/6S190/api/auth/callback/google`. Review the public-domain callback and instructor publishing flow in staging before release. Signed-in students can see their team assignment and read the published working brief on Projects. Signed-out visitors see the original introduction and sample. Project authoring and media uploads are later milestones.
 
+## Test email sign-in with a real inbox
+
+Set `COURSE_LOCAL_INBOX=0`, `AUTH_RESEND_KEY` and `EMAIL_FROM` in the Course app’s private environment. Use a sender on a domain verified in the Resend account for that key. Resend’s default `onboarding@resend.dev` sender supports tests to the account owner’s email only. [Resend sender verification](https://resend.com/domains)
+
+Request the link from the local course login using an allowlisted instructor address or enrolled student address. Open the message on the computer running the course preview because the callback points to its local server. Resend delivers the email. Auth.js stores the verification token in the course database, validates the link and creates the course session.
+
 ## Google sign-in with the shared Latte Lab client
 
 Course and Portal can use the same Google Web application client and consent screen. Supply its client ID and secret to Course through its private environment. Configure the course's own `AUTH_SECRET`, database and instructor allowlist independently. In Google Auth Platform → **Clients**, add the exact course callback under **Authorized redirect URIs** alongside the Portal entries. [Google OAuth client settings](https://console.cloud.google.com/auth/clients)
