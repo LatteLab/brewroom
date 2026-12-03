@@ -42,7 +42,7 @@ export function DrinkIngredients({ eventId, drink, data, inventory }: { eventId:
   const pinnedMissing = data.source === 'pinned' && !!data.pinnedRecipeId && !inventory.recipes.some(option => option.id === data.pinnedRecipeId);
 
   const status = data.source === 'off' ? 'Not tracked: orders of this drink do not change stock.'
-    : recipe ? `Uses “${recipe.name}” from the recipe book${data.source === 'auto' ? ', matched by name' : ''}. Every drink using it shares these lines.`
+    : recipe ? `Uses “${recipe.name}” from the recipe book${data.source === 'auto' ? ' because it has the same name' : ''}. Editing here changes that recipe for every drink that uses it.`
       : data.source === 'pinned' ? `The chosen recipe${data.pinnedName ? ` “${data.pinnedName}”` : ''} is not in the book, so nothing is deducted. Publish it or choose another.`
         : data.source === 'ambiguous' ? 'Two published recipes have this drink’s name. Choose the one it uses.'
           : data.draft ? `“${data.draft.name}” is an unpublished recipe in the book. Check its ingredients and save to publish it for this drink.`
@@ -50,9 +50,9 @@ export function DrinkIngredients({ eventId, drink, data, inventory }: { eventId:
 
   return <div className={styles.drinkIngredients}>
     <div className={styles.drinkIngredientsTop}>
-      <h4>Ingredients</h4>
+      <h4>Ingredients<span className={styles.sub}>Saved on their own, not with Save drink</span></h4>
       <label>Recipe<select aria-label={`Recipe for ${drink.name}`} value={choiceFor(data)} disabled={pending || !!editing} onChange={e => run(() => saveMenuLinkAction({ eventId, menuItemId: drink.id, recipe: e.target.value }), 'Recipe choice saved.')}>
-        <option value="auto">Match by name{data.source === 'auto' && recipe ? ` (${recipe.name})` : ''}</option>
+        <option value="auto">{data.source === 'auto' && recipe ? `${recipe.name} (same name)` : 'Recipe with the same name'}</option>
         {pinnedMissing && <option value={data.pinnedRecipeId!}>{data.pinnedName ?? 'Chosen recipe'} (not published)</option>}
         {inventory.recipes.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
         <option value="none">Don’t track this drink</option>

@@ -66,7 +66,7 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
           <p className={posStyles.muted}>{body.category}{recipe.publishedVersion ? ` · published version ${recipe.publishedVersion}` : ''}{recipe.publishedAt ? ` on ${formatPosDate(recipe.publishedAt)}` : ''}</p>
         </div>}
         <div className={posStyles.actions}>
-          <RecipeStatePill state={state} />
+          {(editing || state !== 'changed') && <RecipeStatePill state={state} />}
           {editing ? <>
             <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { setEditing(null); setError(''); }}>Cancel</button>
             <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => run(() => saveRecipeDraftAction({ ...expected, body: editing }), 'Draft saved. POS drinks still use the published version.')}>Save draft</button>
@@ -146,7 +146,7 @@ export function IngredientEditor({ body, names, stock, edit }: { body: RecipeBod
           <td data-label="Used for"><select aria-label={`When ${ingredient.item} is used`} value={ingredient.when} onChange={e => edit(d => { d.ingredients[index].when = e.target.value as typeof ingredient.when; })}>{ingredientConditions.map(c => <option key={c} value={c}>{conditionLabels[c]}</option>)}</select></td>
           <td data-label="Amount"><select aria-label={`How ${ingredient.item} scales`} value={ingredient.scale} onChange={e => edit(d => { d.ingredients[index].scale = e.target.value as typeof ingredient.scale; })}>{ingredientScales.map(s => <option key={s} value={s}>{scaleLabels[s]}</option>)}</select></td>
           <td data-label="Note"><input maxLength={200} aria-label={`Note for ${ingredient.item}`} value={ingredient.note} placeholder="optional" onChange={e => edit(d => { d.ingredients[index].note = e.target.value; })} /></td>
-          <td data-label=""><button type="button" className={styles.iconButton} aria-label={`Remove ${ingredient.item}`} onClick={() => edit(d => { d.ingredients.splice(index, 1); })}><X size={16} aria-hidden="true" /></button></td>
+          <td data-label=""><button type="button" className={styles.iconButton} aria-label={`Remove ${ingredient.item}`} onClick={() => edit(d => { d.ingredients.splice(index, 1); })}><X size={16} aria-hidden="true" /><span className={styles.removeText} aria-hidden="true">Remove</span></button></td>
         </tr>;
       })}</tbody>
     </table></div>

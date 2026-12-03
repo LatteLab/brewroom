@@ -61,7 +61,7 @@ export function ItemDialog({ item }: { item?: Item }) {
             <label>Bag size, {fields.unit}<input type="number" inputMode="decimal" min={0} step="any" required value={option.bagSize} onChange={e => setOption(index, { bagSize: e.target.valueAsNumber || 0 })} /></label>
             <label>Cost per bag ($)<input type="number" inputMode="decimal" min={0} step="any" required value={option.costPerBag} onChange={e => setOption(index, { costPerBag: e.target.valueAsNumber || 0 })} />
               <span className={styles.sub}>{option.bagSize > 0 ? `${money(option.costPerBag / option.bagSize)} per ${fields.unit}` : 'Enter a bag size'}</span></label>
-            <label>{item ? 'Sealed bags at last count' : 'Sealed bags'}<input type="number" inputMode="decimal" min={0} step="any" required value={option.sealedBags} onChange={e => setOption(index, { sealedBags: e.target.valueAsNumber || 0 })} /></label>
+            <label>Sealed bags<input type="number" inputMode="decimal" min={0} step="any" required value={option.sealedBags} onChange={e => setOption(index, { sealedBags: e.target.valueAsNumber || 0 })} /></label>
             <label className={styles.radio}><input type="radio" name="preferred" checked={option.preferred} onChange={() => setOption(index, { preferred: true })} />Preferred</label>
             <button type="button" className={styles.iconButton} aria-label={`Remove purchase option ${index + 1}`} onClick={() => setFields(current => ({ ...current, packages: current.packages.filter((_, i) => i !== index) }))}><X size={16} aria-hidden="true" /></button>
           </div>)}

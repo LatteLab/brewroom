@@ -37,15 +37,15 @@ function CountRow({ item }: { item: StockRow }) {
   return <tr className={stockStatus(item.onHand, item.par) === 'ok' ? undefined : styles.short}>
     <td>{item.name}<span className={styles.sub}>{item.category} · ${unitCost(item.packages).toLocaleString('en-US', { maximumFractionDigits: 4 })} per {item.unit}{item.notes ? ` · ${item.notes}` : ''}</span></td>
     <td data-label="Count"><div className={styles.countGroup}>
-      {item.packages.map(option => <label key={option.id}>{packageLabel(option, item.unit)}{number(`Sealed bags of ${item.name}, ${packageLabel(option, item.unit)}`, sealed[option.id] ?? 0, value => setSealed(current => ({ ...current, [option.id]: value })))}</label>)}
-      <label>Open, {item.unit}{number(`Open amount of ${item.name}`, openAmount, setOpenAmount)}</label>
+      {item.packages.map(option => <label key={option.id}>Sealed, {packageLabel(option, item.unit)}{number(`Sealed bags of ${item.name}, ${packageLabel(option, item.unit)}`, sealed[option.id] ?? 0, value => setSealed(current => ({ ...current, [option.id]: value })))}</label>)}
+      <label>Open ({item.unit}){number(`Open amount of ${item.name}`, openAmount, setOpenAmount)}</label>
     </div></td>
     <td data-label="On hand" className={styles.r}><strong>{fmtQty(changed ? countedQuantity(draft) : item.onHand)} {item.unit}</strong>
-      <span className={styles.sub} title={`Counted ${fmtQty(item.counted)} ${item.unit} on ${formatPosDate(item.countedAt)}`}>{changed ? 'New count, not saved' : item.usedSinceCount ? `${fmtQty(item.usedSinceCount)} used since the ${shortDate.format(item.countedAt)} count` : `Counted ${shortDate.format(item.countedAt)}`}</span>
+      <span className={`${styles.sub} ${item.usedSinceCount || changed ? '' : styles.noWrap}`} title={`Counted ${fmtQty(item.counted)} ${item.unit} on ${formatPosDate(item.countedAt)}`}>{changed ? 'New count, not saved' : item.usedSinceCount ? `${fmtQty(item.usedSinceCount)} used since the ${shortDate.format(item.countedAt)} count` : `Counted ${shortDate.format(item.countedAt)}`}</span>
       {!changed && item.onHand < 0 && <span className={styles.sub}>Usage exceeds the count: recount</span>}</td>
     <td data-label="Status"><StockPill quantity={item.onHand} par={item.par} />{item.par > 0 && <span className={styles.sub} style={{ whiteSpace: 'nowrap' }}>par {fmtQty(item.par)}</span>}</td>
     <td data-label=""><div className={posStyles.actions}>
-      <button type="button" className={changed ? posStyles.primary : posStyles.secondary} disabled={pending} onClick={save} aria-label={`Save count for ${item.name}`} title="Records what you counted as the new starting point">{pending ? 'Saving…' : 'Save count'}</button>
+      <button type="button" className={`${changed ? posStyles.primary : posStyles.secondary} ${styles.noWrap}`} disabled={pending} onClick={save} aria-label={`Save count for ${item.name}`} title="Records what you counted as the new starting point">{pending ? 'Saving…' : 'Save count'}</button>
       <ItemDialog item={item} />
     </div>{message && <p role="alert" className={posStyles.error}>{message}</p>}</td>
   </tr>;

@@ -40,7 +40,7 @@ export function RecipeList({ recipes }: { recipes: InventoryRecipe[] }) {
         const body = workingBody(recipe); const state = recipeState(recipe);
         return <Link key={recipe.id} href={`/admin/inventory/recipes/${recipe.id}`} className={`${styles.card} ${state === 'unpublished' ? styles.draft : ''}`}>
           <h3>{body.name || 'Untitled recipe'}</h3>
-          <div className={styles.meta}><RecipeStatePill state={state} /><span>{body.category}</span><span>{body.ingredients.length} ingredients</span><span>{body.steps.length} steps</span></div>
+          <div className={styles.meta}>{state !== 'published' && <RecipeStatePill state={state} />}<span>{body.category}</span><span>{body.ingredients.length} ingredients</span><span>{body.steps.length} steps</span></div>
         </Link>;
       })}</div>}
   </>;

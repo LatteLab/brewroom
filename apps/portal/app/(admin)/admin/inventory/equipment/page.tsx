@@ -7,6 +7,9 @@ import posStyles from '@/components/pos/pos.module.css';
 import styles from '@/components/inventory/inventory.module.css';
 export const dynamic = 'force-dynamic';
 
+// Check dates are calendar days; format them like the rest of the app ("Sep 14, 2026").
+const checkedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
 export default async function EquipmentPage() {
   const items = await listEquipment(await requirePosActor());
   const ready = items.reduce((sum, item) => sum + (equipmentStatusMeta[item.status].usable ? item.quantity : 0), 0);
@@ -16,7 +19,7 @@ export default async function EquipmentPage() {
       <p className={posStyles.muted}>The machines, tools and furniture we own. None of it is used up, so what matters is how many we have, whether they work, and where to fetch them.</p></div>
       <EquipmentDialog /></div>
     {items.length > 0 && <p className={styles.summary}>
-      <span><strong>{items.length}</strong> {items.length === 1 ? 'line' : 'lines'}</span>
+      <span><strong>{items.length}</strong> {items.length === 1 ? 'item' : 'items'}</span>
       <span><strong>{ready}</strong> {ready === 1 ? 'unit' : 'units'} ready</span>
       <span><strong>{attention}</strong> {attention === 1 ? 'needs' : 'need'} attention</span>
     </p>}
@@ -28,7 +31,7 @@ export default async function EquipmentPage() {
         <td data-label="Condition"><EquipmentPill status={item.status} /></td>
         <td data-label="Where it lives">{item.location || '—'}</td>
         <td data-label="Looked after by">{item.custodian || '—'}</td>
-        <td data-label="Last checked" className={styles.noWrap}>{item.lastCheckedAt || '—'}</td>
+        <td data-label="Last checked" className={styles.noWrap}>{item.lastCheckedAt ? checkedDate.format(new Date(`${item.lastCheckedAt}T12:00:00Z`)) : '—'}</td>
         <td data-label=""><EquipmentDialog item={item} /></td>
       </tr>)}</tbody>
     </table></div> : <p className={posStyles.empty}>No equipment yet. Add it here, or import the prototype’s data file.</p>}
