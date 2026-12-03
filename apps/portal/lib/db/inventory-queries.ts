@@ -8,8 +8,8 @@ import {
 } from '../inventory';
 import { assertPosAdmin, type PosActor } from '../pos';
 import {
-  countItemSchema, createRecipeSchema, deleteByIdSchema, drinkIngredientsSchema, itemFieldsSchema, menuLinkSchema, packageKey, recipeBodySchema, recipeTransitionSchema, saveDraftSchema, saveEquipmentSchema, saveItemSchema,
-  type ItemFields, type RecipeBody,
+  countItemSchema, createRecipeSchema, deleteByIdSchema, drinkIngredientsSchema, itemFieldsSchema, itemKey, menuLinkSchema, packageKey, recipeBodySchema, recipeTransitionSchema, saveDraftSchema, saveEquipmentSchema, saveItemSchema,
+  type Ingredient, type ItemFields, type RecipeBody,
 } from '../validations/inventory';
 import { configurationSchema } from '../validations/pos';
 
@@ -282,12 +282,25 @@ async function replacePackages(tx: Tx, itemId: string, next: ItemFields['package
 /** Recipes refer to items by name, so a rename rewrites those references in the same transaction. */
 async function renameInRecipes(tx: Tx, from: string, to: string, actorId: string) {
   const recipes = await tx.select().from(inventoryRecipes).for('update');
-  const rename = (body: RecipeBody | null) => body && body.ingredients.some(i => i.item === from) ? { ...body, ingredients: body.ingredients.map(i => i.item === from ? { ...i, item: to } : i) } : body;
+  // Matched like item names, so a line stored before lines followed the item's exact name is renamed too.
+  const old = itemKey(from); const uses = (line: Ingredient) => itemKey(line.item) === old;
+  const rename = (body: RecipeBody | null) => body && body.ingredients.some(uses) ? { ...body, ingredients: body.ingredients.map(i => uses(i) ? { ...i, item: to } : i) } : body;
   for (const recipe of recipes) {
     const published = rename(recipe.published); const draft = rename(recipe.draft);
     if (published === recipe.published && draft === recipe.draft) continue;
     await tx.update(inventoryRecipes).set({ published, draft, version: recipe.version + 1, updatedAt: new Date(), updatedBy: actorId }).where(eq(inventoryRecipes.id, recipe.id));
   }
+}
+
+/**
+ * Recipe lines name their item, and stock matches lines to items by exact name. Lines are stored under the item's own
+ * name (matched without case or invisible characters), so "whole milk" in a file or request pours from "Whole milk".
+ */
+async function itemNames(tx: Tx) {
+  return new Map((await tx.select({ name: inventoryItems.name }).from(inventoryItems)).map(row => [itemKey(row.name), row.name]));
+}
+function withItemNames<T extends { ingredients: Ingredient[] }>(body: T, names: Map<string, string>): T {
+  return { ...body, ingredients: body.ingredients.map(line => ({ ...line, item: names.get(itemKey(line.item)) ?? line.item })) };
 }
 
 // Count times use the database clock, the same clock that stamps POS orders, so an order is never put on the wrong
@@ -347,7 +360,7 @@ export async function deleteInventoryItem(actor: PosActor, input: unknown) {
     // A table lock, not row locks: a recipe created or imported meanwhile must not start using the item mid-check.
     await tx.execute(sql`LOCK TABLE ${inventoryRecipes} IN SHARE MODE`);
     const recipes = await tx.select().from(inventoryRecipes);
-    const users = recipes.filter(recipe => [recipe.published, recipe.draft].some(body => body?.ingredients.some(line => line.item === item.name)))
+    const users = recipes.filter(recipe => [recipe.published, recipe.draft].some(body => body?.ingredients.some(line => itemKey(line.item) === itemKey(item.name))))
       .map(recipe => workingBody(recipe).name || recipe.slug).sort((a, b) => a.localeCompare(b));
     if (users.length) throw new InventoryError(`Used by ${users.map(name => `“${name}”`).join(', ')}. Remove it from ${users.length === 1 ? 'that recipe' : 'those recipes'} first.`);
     await tx.delete(inventoryItems).where(eq(inventoryItems.id, id));
@@ -454,12 +467,15 @@ async function freeSlug(tx: Tx, name: string) {
  * with one name make same-named POS drinks ambiguous, and a double-clicked Create would otherwise make copies.
  * Serialised with an advisory lock so two simultaneous creates cannot both pass the check.
  */
-async function assertRecipeNameFree(tx: Tx, name: string, exceptId?: string) {
+async function recipeNameClash(tx: Tx, name: string, exceptId?: string) {
   const key = nameKey(name);
-  if (!key) return;
+  if (!key) return undefined;
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'inventory-recipe-name:' + key}))`);
-  const clash = (await tx.select().from(inventoryRecipes)).find(recipe => recipe.id !== exceptId
+  return (await tx.select().from(inventoryRecipes)).find(recipe => recipe.id !== exceptId
     && [recipe.published?.name, recipe.draft?.name].some(other => other !== undefined && nameKey(other) === key));
+}
+async function assertRecipeNameFree(tx: Tx, name: string, exceptId?: string) {
+  const clash = await recipeNameClash(tx, name, exceptId);
   if (clash) throw new InventoryError(`A recipe named “${workingBody(clash).name}” is already in the book. Open that one, or choose another name.`);
 }
 export async function createRecipe(actor: PosActor, input: unknown) {
@@ -485,17 +501,19 @@ export async function saveRecipeDraft(actor: PosActor, input: unknown) {
   return transition(actor, { id: value.id, expectedVersion: value.expectedVersion }, async (recipe, tx) => {
     // Only a rename is checked, so a recipe that already shares its name (say, from an import) can still be edited.
     if (nameKey(value.body.name) !== nameKey(workingBody(recipe).name)) await assertRecipeNameFree(tx, value.body.name, recipe.id);
-    return { draft: value.body };
+    return { draft: withItemNames(value.body, await itemNames(tx)) };
   });
 }
 export async function publishRecipe(actor: PosActor, input: unknown) {
   admin(actor);
-  return transition(actor, input, recipe => {
-    const body = recipeBodySchema.parse(workingBody(recipe));
+  return transition(actor, input, async (recipe, tx) => {
+    const body = withItemNames(recipeBodySchema.parse(workingBody(recipe)), await itemNames(tx));
     if (!body.name.trim()) throw new InventoryError('Give the recipe a name before publishing.');
     if (!body.ingredients.length) throw new InventoryError('Add at least one ingredient before publishing.');
     const empty = body.ingredients.find(line => !(line.qty > 0));
     if (empty) throw new InventoryError(`${empty.item || 'A line'} has no amount. Enter how much one drink uses, or remove the line.`);
+    // Two published recipes with one name make same-named POS drinks ambiguous, so they would stop counting stock.
+    await assertRecipeNameFree(tx, body.name, recipe.id);
     return { published: body, draft: null, publishedVersion: recipe.publishedVersion + 1, publishedAt: new Date(), publishedBy: actor.id };
   });
 }
@@ -532,17 +550,19 @@ export async function deleteRecipe(actor: PosActor, input: unknown) {
 export async function saveMenuLink(actor: PosActor, input: unknown) {
   admin(actor); const value = menuLinkSchema.parse(input);
   return db.transaction(async tx => {
+    const pinned = value.recipe !== undefined && value.recipe !== 'auto' && value.recipe !== 'none' ? value.recipe : null;
+    // The recipe is locked before the event: an import can hold every recipe for a while, and waiting for it while
+    // holding the event would stall the kiosk, which locks the event to log a drink.
+    if (pinned) {
+      const [recipe] = await tx.select({ published: inventoryRecipes.published }).from(inventoryRecipes).where(eq(inventoryRecipes.id, pinned)).for('key share');
+      if (!recipe) throw new InventoryError('That recipe is no longer in the book.');
+      if (!recipe.published) throw new InventoryError('Only published recipes can be linked to a POS drink.');
+    }
     // Same event-first lock order as POS writes, so a concurrent POS event deletion cannot interleave.
     const [event] = await tx.select({ id: posEvents.id }).from(posEvents).where(eq(posEvents.id, value.eventId)).for('share');
     if (!event) throw new InventoryError('Event not found.');
     const [drink] = await tx.select({ id: posMenuItems.id }).from(posMenuItems).where(and(eq(posMenuItems.eventId, value.eventId), eq(posMenuItems.id, value.menuItemId)));
     if (!drink) throw new InventoryError('That drink is not on this event’s menu.');
-    const pinned = value.recipe !== undefined && value.recipe !== 'auto' && value.recipe !== 'none' ? value.recipe : null;
-    if (pinned) {
-      const [recipe] = await tx.select({ published: inventoryRecipes.published }).from(inventoryRecipes).where(eq(inventoryRecipes.id, pinned));
-      if (!recipe) throw new InventoryError('That recipe is no longer in the book.');
-      if (!recipe.published) throw new InventoryError('Only published recipes can be linked to a POS drink.');
-    }
     // Only what was sent changes; a new row takes the defaults (follow the name, nothing planned) for the rest.
     const values = {
       ...(value.recipe !== undefined ? { recipeId: pinned, track: value.recipe !== 'none' } : {}),
@@ -564,25 +584,26 @@ export async function saveMenuLink(actor: PosActor, input: unknown) {
 export async function saveDrinkIngredients(actor: PosActor, input: unknown) {
   admin(actor); const value = drinkIngredientsSchema.parse(input);
   return unique(db.transaction(async tx => {
-    const [event] = await tx.select({ id: posEvents.id }).from(posEvents).where(eq(posEvents.id, value.eventId)).for('share');
-    if (!event) throw new InventoryError('Event not found.');
+    // Only the recipe book is written, so the event is read without a lock: an import can hold the recipes for a while,
+    // and holding the event meanwhile would stall the kiosk, which locks the event to log a drink.
+    const [recipe] = value.recipeId ? await tx.select().from(inventoryRecipes).where(eq(inventoryRecipes.id, value.recipeId)).for('update') : [];
     const [drink] = await tx.select({ id: posMenuItems.id, name: posMenuItems.name, archivedAt: posMenuItems.archivedAt }).from(posMenuItems).where(and(eq(posMenuItems.eventId, value.eventId), eq(posMenuItems.id, value.menuItemId)));
     if (!drink || drink.archivedAt) throw new InventoryError('That drink is not on this event’s menu.');
     const published = { publishedAt: new Date(), publishedBy: actor.id, updatedAt: new Date(), updatedBy: actor.id };
+    const ingredients = withItemNames({ ingredients: value.ingredients }, await itemNames(tx)).ingredients;
     if (value.recipeId) {
-      const [recipe] = await tx.select().from(inventoryRecipes).where(eq(inventoryRecipes.id, value.recipeId)).for('update');
       if (!recipe) throw new InventoryError('That recipe is no longer in the book. Refresh and try again.');
       if (recipe.version !== value.expectedVersion) throw new InventoryConflict('Someone else changed this recipe since you started. Your edits are still here: Save again to replace that version, or Cancel to see it.');
       if (!recipe.published) {
         // A never-published recipe of the drink's own name is published with these ingredients, keeping its method and notes.
         const { source } = resolveDrinkRecipes([drink], await linkRows(tx, [drink.id]), recipeRefs(await tx.select().from(inventoryRecipes)));
         if (source.get(drink.id) !== 'unmatched' || nameKey(workingBody(recipe).name) !== nameKey(drink.name)) throw new InventoryError('That recipe is not in the book. Publish it from the recipe book first.');
-        const [updated] = await tx.update(inventoryRecipes).set({ ...published, published: recipeBodySchema.parse({ ...workingBody(recipe), ingredients: value.ingredients }), draft: null, publishedVersion: recipe.publishedVersion + 1, version: recipe.version + 1 })
+        const [updated] = await tx.update(inventoryRecipes).set({ ...published, published: recipeBodySchema.parse({ ...workingBody(recipe), ingredients }), draft: null, publishedVersion: recipe.publishedVersion + 1, version: recipe.version + 1 })
           .where(eq(inventoryRecipes.id, recipe.id)).returning();
         return updated;
       }
       if (recipe.draft) throw new InventoryError('This recipe has unpublished edits in the recipe book. Publish or discard them there first.');
-      const [updated] = await tx.update(inventoryRecipes).set({ ...published, published: recipeBodySchema.parse({ ...recipe.published, ingredients: value.ingredients }), publishedVersion: recipe.publishedVersion + 1, version: recipe.version + 1 })
+      const [updated] = await tx.update(inventoryRecipes).set({ ...published, published: recipeBodySchema.parse({ ...recipe.published, ingredients }), publishedVersion: recipe.publishedVersion + 1, version: recipe.version + 1 })
         .where(eq(inventoryRecipes.id, recipe.id)).returning();
       return updated;
     }
@@ -590,9 +611,14 @@ export async function saveDrinkIngredients(actor: PosActor, input: unknown) {
     if (!key) throw new InventoryError('Give the drink a name with letters or numbers first.');
     // One recipe per name: serialise creators of this name, then make sure no recipe has claimed the drink meanwhile.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'inventory-recipe-name:' + key}))`);
-    const { source } = resolveDrinkRecipes([drink], await linkRows(tx, [drink.id]), recipeRefs(await tx.select().from(inventoryRecipes)));
+    const book = await tx.select().from(inventoryRecipes);
+    const { source } = resolveDrinkRecipes([drink], await linkRows(tx, [drink.id]), recipeRefs(book));
     if (source.get(drink.id) !== 'unmatched') throw new InventoryError('This drink already has a recipe. Refresh to see it.');
-    const body = recipeBodySchema.parse({ name: drink.name, category: 'Other', ingredients: value.ingredients, steps: [], notes: '' });
+    // A recipe of this name created since the panel loaded is unpublished; publishing a second one beside it would make
+    // the drink ambiguous the moment that one is published too.
+    const pending = book.find(other => [other.published?.name, other.draft?.name].some(name => name !== undefined && nameKey(name) === key));
+    if (pending) throw new InventoryError(`“${workingBody(pending).name}” is an unpublished recipe in the book. Refresh to review and publish it for this drink.`);
+    const body = recipeBodySchema.parse({ name: drink.name, category: 'Other', ingredients, steps: [], notes: '' });
     const [created] = await tx.insert(inventoryRecipes).values({ ...published, slug: await freeSlug(tx, drink.name), published: body, publishedVersion: 1 }).returning();
     return created;
   }), {}, 'Another recipe was saved at the same moment. Refresh and try again.');
@@ -625,7 +651,12 @@ export async function importBundle(actor: PosActor, parsed: unknown) {
     const currentRecipes = new Map(allRecipes.map(row => [row.slug, row]));
     const recipesByName = new Map<string, InventoryRecipe | null>();
     for (const recipe of allRecipes) { const key = nameKey(workingBody(recipe).name); if (key) recipesByName.set(key, recipesByName.has(key) ? null : recipe); }
-    for (const row of read.recipes) {
+    const names = await itemNames(tx);
+    for (const raw of read.recipes) {
+      // Lines are stored under the items' own names, so a file's "whole milk" pours from "Whole milk".
+      const row = { ...raw, body: withItemNames(raw.body, names), draft: raw.draft && withItemNames(raw.draft, names) };
+      const empty = row.status === 'published' ? row.body.ingredients.find(line => !(line.qty > 0)) : undefined;
+      if (empty) throw new InventoryError(`“${row.body.name}” is published in the file, but ${empty.item} has no amount. Enter how much one drink uses, or mark the recipe as a draft. Nothing was imported.`);
       // An exported row names its slug. A hand-written row without one matches the one recipe of the same name, never
       // a slug guessed from the name: names without Latin letters would otherwise all guess the same slug.
       const current = row.slugGiven ? currentRecipes.get(row.slug) : recipesByName.get(nameKey(row.body.name)) ?? undefined;
@@ -638,6 +669,14 @@ export async function importBundle(actor: PosActor, parsed: unknown) {
         : { ...(unchanged ? {} : { published: row.body, publishedVersion: (current?.publishedVersion ?? 0) + 1, publishedAt: new Date(), publishedBy: actor.id }), ...(row.draft ? { draft: row.draft } : {}) };
       const nothingNew = row.status === 'draft' ? sameBody(current?.draft, row.body) : unchanged && (!row.draft || sameBody(current?.draft, row.draft));
       if (current && nothingNew) { recipesUnchanged++; continue; }
+      // Recipe names are unique: a second recipe of one name makes same-named POS drinks ambiguous, so they would stop
+      // counting stock. Only names this row gives the recipe are checked; the check sees rows added earlier in this file.
+      const had = new Set([current?.published?.name, current?.draft?.name].flatMap(name => name === undefined ? [] : [nameKey(name)]));
+      for (const name of [('published' in slots ? slots.published : current?.published)?.name, ('draft' in slots ? slots.draft : current?.draft)?.name]) {
+        if (name === undefined || had.has(nameKey(name))) continue;
+        const clash = await recipeNameClash(tx, name, current?.id);
+        if (clash) throw new InventoryError(`The file’s recipe “${name}” has the same name as “${workingBody(clash).name}”, already in the book. Two recipes of one name stop that drink counting stock. Rename one of them, or give the row that recipe’s slug. Nothing was imported.`);
+      }
       if (current) { await tx.update(inventoryRecipes).set({ ...slots, version: current.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(inventoryRecipes.id, current.id)); recipesUpdated++; }
       else {
         const [created] = await tx.insert(inventoryRecipes).values({ slug: row.slugGiven ? row.slug : await freeSlug(tx, row.body.name), ...slots, updatedBy: actor.id }).returning();

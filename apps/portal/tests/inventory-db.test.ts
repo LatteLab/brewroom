@@ -606,3 +606,71 @@ test('adversarial review 2: backups keep drafts, counts are whole, deletes and s
   await assert.rejects(inventory.publishRecipe(admin, { id: recipe.id, expectedVersion: zeroDraft.version }), new RegExp(`${whole.name} has no amount`));
   await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: recipe.id, expectedVersion: zeroDraft.version, ingredients: zero.ingredients }), /has no amount/);
 });
+
+test('adversarial review 3: recipe names stay unique through imports and stale panels, lines follow item names, inventory never stalls the kiosk', async () => {
+  const s = suffix();
+  const line = (item: string, qty = 200) => ({ item, qty, unit: 'ml' as const, note: '', when: 'always' as const, scale: 'fixed' as const });
+  const milk = await inventory.saveInventoryItem(admin, ingredient(`Whole milk ${s}`, 'ml', 3785, 2, 4.5));
+  const recipeNamed = async (name: string) => (await inventory.listRecipes(admin)).filter(r => [r.published?.name, r.draft?.name].includes(name));
+  const bundle = (recipes: unknown[], inventoryRows: unknown[] = []) => ({ format: 'lattelab-data', version: 1, inventory: inventoryRows, equipment: [], recipes });
+
+  // A renamed recipe keeps its slug, so a file row with a new slug and the new name must not become a second recipe.
+  const latte = await inventory.createRecipe(admin, { name: `Latte ${s}` });
+  const renamed = await inventory.saveRecipeDraft(admin, { id: latte.id, expectedVersion: latte.version, body: { name: `Hot latte ${s}`, category: 'Espresso', ingredients: [line(milk.name)], steps: [], notes: '' } });
+  await inventory.publishRecipe(admin, { id: latte.id, expectedVersion: renamed.version });
+  const clash = bundle([{ slug: `hot-latte-${s}`, name: `HOT LATTE ${s}`, status: 'published', ingredients: [line(milk.name)] }], [{ name: `Probe item ${s}`, unit: 'g', bagSize: 10, sealedBags: 1 }]);
+  await assert.rejects(inventory.importBundle(admin, clash), /same name as “Hot latte .*Nothing was imported/);
+  assert(!(await inventory.getInventoryStock(admin)).items.some(item => item.name === `Probe item ${s}`), 'the refused import left nothing behind');
+  assert.equal((await recipeNamed(`Hot latte ${s}`)).length, 1);
+  // A slug-matched row cannot rename a recipe onto another recipe's name, and one file cannot hold the same name twice.
+  const chai = await inventory.createRecipe(admin, { name: `Chai ${s}` });
+  await assert.rejects(inventory.importBundle(admin, bundle([{ slug: chai.slug, name: `Hot Latte ${s}`, status: 'draft', ingredients: [line(milk.name)] }])), /same name as “Hot latte/);
+  await assert.rejects(inventory.importBundle(admin, bundle([{ slug: `a-${s}`, name: `Twin ${s}`, status: 'draft', ingredients: [line(milk.name)] }, { slug: `b-${s}`, name: `twin ${s}`, status: 'draft', ingredients: [line(milk.name)] }])), /same name as “Twin/);
+  // A published row with a line of no amount would silently pour none of it.
+  await assert.rejects(inventory.importBundle(admin, bundle([{ slug: `zero-${s}`, name: `Zero ${s}`, status: 'published', ingredients: [line(milk.name, 0)] }])), /has no amount.*Nothing was imported/);
+
+  // A stale menu panel still offering “Add ingredients” cannot publish a duplicate beside a new unpublished recipe.
+  const event = await pos.createPosEvent(admin, { name: `Event ${s}`, startsAt: '2026-10-01T10:00', endsAt: '2026-10-01T15:00' });
+  const mochaDrink = await pos.savePosMenuItem(admin, { eventId: event.id, name: `Mocha ${s}`, options: defaultMenuOptions, available: true });
+  await inventory.createRecipe(admin, { name: `mocha ${s}` });
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: mochaDrink.id, recipeId: null, ingredients: [line(milk.name)] }), /unpublished recipe.*Refresh/);
+  assert.equal((await inventory.listRecipes(admin)).filter(r => r.published && r.published.name.toLowerCase() === `mocha ${s}`).length, 0);
+  // Publishing is checked too, for any pair that slipped in before (say, an older import).
+  await client`INSERT INTO inventory_recipes (slug, draft) VALUES (${`legacy-${s}`}, ${client.json({ name: `HOT LATTE ${s}`, category: 'Espresso', ingredients: [line(milk.name)], steps: [], notes: '' })})`;
+  const legacy = (await inventory.listRecipes(admin)).find(r => r.slug === `legacy-${s}`)!;
+  await assert.rejects(inventory.publishRecipe(admin, { id: legacy.id, expectedVersion: legacy.version }), /already in the book/);
+
+  // Recipe lines follow the item's stored name, whatever case or invisible characters the file or request used.
+  const file = bundle([{ slug: `cortado-${s}`, name: `Cortado ${s}`, status: 'published', ingredients: [line(`WHOLE MILK ${s}`, 60)] }], [{ name: `whole milk ${s}`, unit: 'ml' }]);
+  await inventory.importBundle(admin, file);
+  const cortado = (await inventory.listRecipes(admin)).find(r => r.slug === `cortado-${s}`)!;
+  assert.equal(cortado.published?.ingredients[0].item, milk.name);
+  assert.deepEqual([(await inventory.importBundle(admin, file)).recipesUnchanged], [1], 'the same file again is unchanged');
+  const drink = await pos.savePosMenuItem(admin, { eventId: event.id, name: `Cortado ${s}`, options: defaultMenuOptions, available: true });
+  await log(event.id, drink, 'Whole', 2);
+  assert.equal((await stockOf(milk.name)).usedSinceCount, 120, 'the cortado pours from the item');
+  const drafted = await inventory.saveRecipeDraft(admin, { id: chai.id, expectedVersion: chai.version, body: { name: `Chai ${s}`, category: 'Tea', ingredients: [line(`whole​ milk ${s}`, 90)], steps: [], notes: '' } });
+  assert.equal(drafted.draft?.ingredients[0].item, milk.name);
+  // Older rows with another case are still found by rename and by the delete check.
+  await client`INSERT INTO inventory_recipes (slug, draft) VALUES (${`old-${s}`}, ${client.json({ name: `Old ${s}`, category: 'Espresso', ingredients: [line(`whole milk ${s}`)], steps: [], notes: '' })})`;
+  const milkNow = await stockOf(milk.name);
+  await assert.rejects(inventory.deleteInventoryItem(admin, { id: milkNow.id, expectedVersion: milkNow.version }), /Used by .*Old/);
+  await inventory.saveInventoryItem(admin, { id: milkNow.id, expectedVersion: milkNow.version, name: `Milk ${s}`, category: milkNow.category, unit: 'ml', openAmount: milkNow.openAmount, par: 0, notes: '',
+    packages: milkNow.packages.map(({ id, supplier, bagSize, costPerBag, sealedBags, preferred }) => ({ id, supplier, bagSize, costPerBag, sealedBags, preferred })) });
+  assert.equal((await inventory.listRecipes(admin)).find(r => r.slug === `old-${s}`)!.draft?.ingredients[0].item, `Milk ${s}`);
+
+  // An import holding every recipe must not let an ingredient save or a pin hold the event and stall the kiosk.
+  const held = await client.reserve();
+  try {
+    await held`BEGIN`; await held`SELECT id FROM inventory_recipes FOR UPDATE`;
+    const cortadoNow = (await inventory.listRecipes(admin)).find(r => r.slug === `cortado-${s}`)!;
+    const save = inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: cortadoNow.id, expectedVersion: cortadoNow.version, ingredients: [line(`Milk ${s}`, 70)] });
+    const pin = inventory.saveMenuLink(admin, { eventId: event.id, menuItemId: mochaDrink.id, recipe: cortadoNow.id });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const logged = await Promise.race([log(event.id, drink, 'Whole').then(() => 'logged'), new Promise(resolve => setTimeout(() => resolve('kiosk stalled'), 3000))]);
+    assert.equal(logged, 'logged');
+    await held`COMMIT`;
+    await Promise.all([save, pin]);
+  } finally { await held`ROLLBACK`.catch(() => undefined); held.release(); }
+  assert.equal((await stockOf(`Milk ${s}`)).usedSinceCount, 3 * 70, 'all three cortados since the count pour the saved recipe');
+});

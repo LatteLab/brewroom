@@ -16,10 +16,13 @@ export const ingredientScales = ['fixed', 'syrup', 'ice'] as const;
 const amount = z.number().finite().min(0).max(1_000_000);
 const text = (max: number) => z.string().trim().max(max);
 // Zero-width and other invisible format characters would let two visually identical names coexist.
-const name = (max: number) => z.string().transform(value => value.replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '').trim()).pipe(z.string().max(max));
+const stripInvisible = (value: string) => value.replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '').trim();
+const name = (max: number) => z.string().transform(stripInvisible).pipe(z.string().max(max));
+/** How an item name is matched: item names are unique on this key, and recipe lines are stored under the item's own name. */
+export function itemKey(value: string) { return stripInvisible(String(value ?? '')).toLowerCase(); }
 
 export const ingredientSchema = z.object({
-  item: text(160).min(1, 'Pick an inventory item for every ingredient.'),
+  item: z.string().transform(stripInvisible).pipe(z.string().min(1, 'Pick an inventory item for every ingredient.').max(160)),
   qty: amount,
   unit: z.string().trim().max(16).default(''),
   note: text(200).default(''),
