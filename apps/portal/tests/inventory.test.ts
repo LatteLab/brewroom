@@ -188,7 +188,12 @@ test('inventory CSV has one row per purchase option, round-trips, and still read
   assert.equal(csv.trim().split('\r\n').length, 4, 'header, two milk options, one item with no options');
   const back = csvToInventory(csv);
   assert.deepEqual(back.errors, []);
-  assert.deepEqual(back.items.sort((a, b) => a.name.localeCompare(b.name)), items.map(i => ({ ...i, provided: ALL_FIELDS })).sort((a, b) => a.name.localeCompare(b.name)), 'an exported sheet has every column');
+  const strip = (list: typeof back.items) => list.map(entry => { const rest: Omit<typeof entry, "provided"> & { provided?: unknown } = { ...entry }; delete rest.provided; return rest; }).sort((a, b) => a.name.localeCompare(b.name));
+  assert.deepEqual(strip(back.items), [...items].sort((a, b) => a.name.localeCompare(b.name)), 'an exported sheet round-trips');
+  assert.deepEqual(back.items.find(i => i.name === 'Whole milk')!.provided, ALL_FIELDS, 'a fully filled item provides every field');
+  // A blank cell is "not given": the item with no options and no notes leaves those as they are on import.
+  const bare = back.items.find(i => i.name === '=cmd')!.provided;
+  assert.deepEqual([bare.notes, bare.sealedBags, bare.costPerBag], [false, false, false]);
 
   // A prototype sheet: one row per item, "Cost per unit" instead of "Cost per bag", old pack headers.
   const legacy = csvToInventory('Item,Unit,Pack size,Packs,Loose,Qty on hand,Category,Cost per unit,Supplier\nBeans,g,1000,2,250,99999,Coffee,0.022,Roaster\nIce,cups,1,1,1,1,Other,0,\nSalt,g,abc,1,1,1,Topping,0,');

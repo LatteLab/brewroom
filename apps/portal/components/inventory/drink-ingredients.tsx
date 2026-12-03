@@ -8,6 +8,7 @@ import { conditionLabels, fmtQty, scaleLabels } from '@/lib/inventory';
 import type { RecipeBody } from '@/lib/validations/inventory';
 import type { MenuRecipes } from '@/lib/db/inventory-queries';
 import { IngredientEditor } from './recipe-editor';
+import { useLeaveGuard } from './use-leave-guard';
 import posStyles from '../pos/pos.module.css';
 import styles from './inventory.module.css';
 
@@ -21,6 +22,9 @@ const choiceFor = (drink: DrinkRecipe) => drink.source === 'off' ? 'none' : drin
 export function DrinkIngredients({ eventId, drink, data, inventory }: { eventId: string; drink: { id: string; name: string }; data: DrinkRecipe; inventory: Pick<MenuRecipes, 'items' | 'recipes'> }) {
   const router = useRouter();
   const [editing, setEditing] = useState<RecipeBody | null>(null);
+  // The recipe version the edit started from. The event page refreshes while this is open (other drinks, plans), and
+  // sending the latest version instead would quietly overwrite a change someone else made in the meantime.
+  const [baseVersion, setBaseVersion] = useState<number | undefined>(undefined);
   const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [pending, startTransition] = useTransition();
   const recipe = data.recipe;
   const units = new Map(inventory.items.map(item => [item.name, { unit: item.unit }]));
@@ -35,9 +39,11 @@ export function DrinkIngredients({ eventId, drink, data, inventory }: { eventId:
   });
   // A drink without a published recipe starts from an unpublished one of its name, if the book has it.
   const base = recipe ?? data.draft;
-  const start = () => setEditing({ name: drink.name, category: 'Other', steps: [], notes: '', ingredients: base ? structuredClone(base.ingredients) : names.length ? [{ item: names[0], qty: 0, unit: units.get(names[0])?.unit ?? '', note: '', when: 'always', scale: 'fixed' }] : [] });
+  const dirty = editing !== null && JSON.stringify(editing.ingredients) !== JSON.stringify(base?.ingredients ?? []);
+  useLeaveGuard(dirty && !pending, `Leave without saving? Your ingredient edits for ${drink.name} will be lost.`);
+  const start = () => { setBaseVersion(base?.version); setEditing({ name: drink.name, category: 'Other', steps: [], notes: '', ingredients: base ? structuredClone(base.ingredients) : names.length ? [{ item: names[0], qty: 0, unit: units.get(names[0])?.unit ?? '', note: '', when: 'always', scale: 'fixed' }] : [] }); };
   const edit = (change: (draft: RecipeBody) => void) => setEditing(current => { if (!current) return current; const next = structuredClone(current); change(next); return next; });
-  const save = () => editing && run(() => saveDrinkIngredientsAction({ eventId, menuItemId: drink.id, recipeId: base?.id ?? null, expectedVersion: base?.version, ingredients: editing.ingredients }),
+  const save = () => editing && run(() => saveDrinkIngredientsAction({ eventId, menuItemId: drink.id, recipeId: base?.id ?? null, expectedVersion: baseVersion, ingredients: editing.ingredients }),
     recipe ? 'Ingredients saved.' : data.draft ? `Published “${data.draft.name}” to the recipe book.` : `Saved to the recipe book as “${drink.name}”.`);
   const pinnedMissing = data.source === 'pinned' && !!data.pinnedRecipeId && !inventory.recipes.some(option => option.id === data.pinnedRecipeId);
 
@@ -63,7 +69,7 @@ export function DrinkIngredients({ eventId, drink, data, inventory }: { eventId:
     {editing ? <>
       <IngredientEditor body={editing} names={names} stock={units} edit={edit} />
       <div className={posStyles.actions} style={{ marginTop: 8 }}>
-        <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { setEditing(null); setError(''); }}>Cancel</button>
+        <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { if (dirty && !window.confirm(`Discard your ingredient edits for ${drink.name}?`)) return; setEditing(null); setError(''); }}>Cancel</button>
         <button type="button" className={posStyles.primary} disabled={pending || !editing.ingredients.length} onClick={save}>{pending ? 'Saving…' : 'Save ingredients'}</button>
       </div>
     </> : data.source === 'off' || data.source === 'ambiguous' || (data.source === 'pinned' && !recipe) ? null : recipe ? <>

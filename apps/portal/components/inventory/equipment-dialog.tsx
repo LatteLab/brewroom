@@ -27,7 +27,12 @@ export function EquipmentDialog({ item }: { item?: InventoryEquipment }) {
     try { const result = await work(); if (!result.ok) { setError(result.error ?? 'That did not save.'); return; } setOpen(false); router.refresh(); }
     catch { setError('Could not confirm the change. Refresh and try again.'); }
   });
-  return <Dialog open={open} onOpenChange={value => { if (pending) return; setOpen(value); setError(''); if (value) setFields(item ? toFields(item) : blank); }}>
+  const dirty = open && JSON.stringify(fields) !== JSON.stringify(item ? toFields(item) : blank);
+  return <Dialog open={open} onOpenChange={value => {
+    if (pending) return;
+    if (!value && dirty && !window.confirm(item ? `Discard your changes to ${item.name}?` : 'Discard this new equipment?')) return;
+    setOpen(value); setError(''); if (value) setFields(item ? toFields(item) : blank);
+  }}>
     <DialogTrigger asChild><button type="button" className={item ? posStyles.secondary : `${posStyles.primary} ${styles.noWrap}`} aria-label={item ? `Edit ${item.name}` : undefined}>{item ? 'Edit' : 'Add equipment'}</button></DialogTrigger>
     <DialogContent className={posStyles.deleteDialog} showCloseButton={!pending}>
       <DialogHeader><DialogTitle>{item ? 'Edit equipment' : 'Add equipment'}</DialogTitle>

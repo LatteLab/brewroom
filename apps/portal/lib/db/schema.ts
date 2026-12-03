@@ -317,7 +317,8 @@ export type PosDrinkLog = typeof posDrinkLogs.$inferSelect;
 // One row per ingredient that recipes name. Quantity on hand is derived from its purchase options and open amount.
 export const inventoryItems = pgTable('inventory_items', {
   id: uuid('id').defaultRandom().primaryKey(),
-  name: text('name').notNull().unique('inventory_item_name'),
+  // Unique regardless of case (index below): "whole milk" from a count sheet is the same item as "Whole milk".
+  name: text('name').notNull(),
   category: text('category').$type<ItemFields['category']>().notNull(),
   unit: text('unit').$type<ItemFields['unit']>().notNull(),
   openAmount: doublePrecision('open_amount').default(0).notNull(),
@@ -328,6 +329,7 @@ export const inventoryItems = pgTable('inventory_items', {
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
   updatedBy: text('updated_by').references(() => users.id),
 }, table => [
+  uniqueIndex('inventory_item_name').on(sql`lower(${table.name})`),
   check('inventory_item_unit', sql`${table.unit} IN ('ml', 'g', 'each')`),
   check('inventory_item_name_present', sql`length(trim(${table.name})) > 0`),
   check('inventory_item_amounts', sql`${table.openAmount} >= 0 AND ${table.par} >= 0`),

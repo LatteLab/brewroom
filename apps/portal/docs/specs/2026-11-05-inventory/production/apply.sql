@@ -34,7 +34,6 @@ CREATE TABLE "inventory_items" (
 	"version" integer DEFAULT 1 NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_by" text,
-	CONSTRAINT "inventory_item_name" UNIQUE("name"),
 	CONSTRAINT "inventory_item_unit" CHECK ("inventory_items"."unit" IN ('ml', 'g', 'each')),
 	CONSTRAINT "inventory_item_name_present" CHECK (length(trim("inventory_items"."name")) > 0),
 	CONSTRAINT "inventory_item_amounts" CHECK ("inventory_items"."open_amount" >= 0 AND "inventory_items"."par" >= 0),
@@ -127,6 +126,8 @@ ALTER TABLE "inventory_menu_links" ADD CONSTRAINT "inventory_menu_links_recipe_i
 ALTER TABLE "inventory_menu_links" ADD CONSTRAINT "inventory_menu_links_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
 
 ALTER TABLE "inventory_menu_links" ADD CONSTRAINT "inventory_link_menu_item" FOREIGN KEY ("event_id","menu_item_id") REFERENCES "public"."pos_event_menu_items"("event_id","id") ON DELETE cascade ON UPDATE no action;
+
+CREATE UNIQUE INDEX "inventory_item_name" ON "inventory_items" USING btree (lower("name"));
 
 CREATE UNIQUE INDEX "inventory_package_option" ON "inventory_item_packages" USING btree ("item_id",lower("supplier"),"bag_size");
 
@@ -163,7 +164,6 @@ CREATE TABLE "inventory_items" (
 	"version" integer DEFAULT 1 NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_by" text,
-	CONSTRAINT "inventory_item_name" UNIQUE("name"),
 	CONSTRAINT "inventory_item_unit" CHECK ("inventory_items"."unit" IN ('ml', 'g', 'each')),
 	CONSTRAINT "inventory_item_name_present" CHECK (length(trim("inventory_items"."name")) > 0),
 	CONSTRAINT "inventory_item_amounts" CHECK ("inventory_items"."open_amount" >= 0 AND "inventory_items"."par" >= 0),
@@ -256,6 +256,8 @@ ALTER TABLE "inventory_menu_links" ADD CONSTRAINT "inventory_menu_links_recipe_i
 ALTER TABLE "inventory_menu_links" ADD CONSTRAINT "inventory_menu_links_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
 
 ALTER TABLE "inventory_menu_links" ADD CONSTRAINT "inventory_link_menu_item" FOREIGN KEY ("event_id","menu_item_id") REFERENCES "public"."pos_event_menu_items"("event_id","id") ON DELETE cascade ON UPDATE no action;
+
+CREATE UNIQUE INDEX "inventory_item_name" ON "inventory_items" USING btree (lower("name"));
 
 CREATE UNIQUE INDEX "inventory_package_option" ON "inventory_item_packages" USING btree ("item_id",lower("supplier"),"bag_size");
 

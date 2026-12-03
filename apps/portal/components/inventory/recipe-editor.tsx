@@ -12,6 +12,7 @@ import { formatPosDate } from '@/lib/pos';
 import { ingredientConditions, ingredientScales, recipeCategories, type RecipeBody } from '@/lib/validations/inventory';
 import type { InventoryRecipe } from '@/lib/db/schema';
 import { RecipeStatePill } from './pills';
+import { useLeaveGuard } from './use-leave-guard';
 import posStyles from '../pos/pos.module.css';
 import styles from './inventory.module.css';
 
@@ -23,6 +24,9 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
   const router = useRouter();
   const state = recipeState(recipe);
   const [editing, setEditing] = useState<RecipeBody | null>(startEditing ? structuredClone(workingBody(recipe)) : null);
+  // The version the edit started from, advanced only by this editor's own saves. A refresh that brings in someone
+  // else's change must make the next save fail as a conflict, not quietly overwrite it.
+  const [baseVersion, setBaseVersion] = useState<number | null>(startEditing ? recipe.version : null);
   const [error, setError] = useState(''); const [message, setMessage] = useState(''); const [pending, startTransition] = useTransition();
   const body = editing ?? workingBody(recipe);
   const stockByName = new Map(stock.map(item => [item.name, item]));
@@ -30,7 +34,9 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
   const capacity = drinkCapacity(body, defaultMenuOptions, stockByName);
   const cost = drinkCostRange(body, defaultMenuOptions, stockByName);
   const names = stock.map(item => item.name).sort((a, b) => a.localeCompare(b));
-  const expected = { id: recipe.id, expectedVersion: recipe.version };
+  const expected = { id: recipe.id, expectedVersion: baseVersion ?? recipe.version };
+  const dirty = editing !== null && JSON.stringify(editing) !== JSON.stringify(workingBody(recipe));
+  useLeaveGuard(dirty && !pending, 'Leave without saving? Your edits to this recipe will be lost.');
 
   // Every successful action leaves edit mode; `next` navigates away (after a delete) instead of reloading this card.
   const run = (work: () => Promise<Result>, done: string, next?: string) => startTransition(async () => {
@@ -38,21 +44,27 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
     try {
       const result = await work();
       if (!result.ok) { setError(result.error); return; }
-      setMessage(done); setEditing(null);
+      setMessage(done); setEditing(null); setBaseVersion(null);
       if (next) router.push(next); else { router.replace(`/admin/inventory/recipes/${recipe.id}`, { scroll: false }); router.refresh(); }
-    } catch { setError('Could not confirm the change. Refresh and try again.'); }
+    } catch { setError('Could not confirm the change. Refresh and try again.'); router.refresh(); }
   });
   const edit = (change: (draft: RecipeBody) => void) => setEditing(current => { if (!current) return current; const next = structuredClone(current); change(next); return next; });
   // Publishing from the editor saves the buffer first, so what is on screen is exactly what goes into the book.
-  const publish = () => run(async () => {
-    let version = recipe.version;
-    if (editing) {
-      const saved = await saveRecipeDraftAction({ ...expected, body: editing });
-      if (!saved.ok) return saved;
-      version = saved.recipe.version;
-    }
-    return publishRecipeAction({ id: recipe.id, expectedVersion: version });
-  }, 'Published to the book.');
+  // Publish's own rules are checked first, so a publish that would be refused never leaves a half-saved draft behind.
+  const publish = () => {
+    const candidate = editing ?? workingBody(recipe);
+    if (!candidate.name.trim()) { setError('Give the recipe a name before publishing.'); return; }
+    if (!candidate.ingredients.length) { setError('Add at least one ingredient before publishing.'); return; }
+    run(async () => {
+      let version = expected.expectedVersion;
+      if (editing) {
+        const saved = await saveRecipeDraftAction({ ...expected, body: editing });
+        if (!saved.ok) return saved;
+        version = saved.recipe.version; setBaseVersion(version);
+      }
+      return publishRecipeAction({ id: recipe.id, expectedVersion: version });
+    }, 'Published to the book.');
+  };
 
   return <>
     <Link href="/admin/inventory/recipes" className={posStyles.textLink}>← Recipe book</Link>
@@ -68,11 +80,11 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
         <div className={posStyles.actions}>
           {(editing || state !== 'changed') && <RecipeStatePill state={state} />}
           {editing ? <>
-            <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { setEditing(null); setError(''); }}>Cancel</button>
+            <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { if (dirty && !window.confirm('Discard your edits to this recipe?')) return; setEditing(null); setBaseVersion(null); setError(''); }}>Cancel</button>
             <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => run(() => saveRecipeDraftAction({ ...expected, body: editing }), 'Draft saved. POS drinks still use the published version.')}>Save draft</button>
             <button type="button" className={posStyles.primary} disabled={pending} onClick={publish}>{state === 'unpublished' ? 'Publish to book' : 'Publish changes'}</button>
           </> : <>
-            <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => setEditing(structuredClone(workingBody(recipe)))}>Edit</button>
+            <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { setEditing(structuredClone(workingBody(recipe))); setBaseVersion(recipe.version); }}>Edit</button>
             {state === 'changed' && <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { if (window.confirm(`Throw away the unpublished edits and go back to version ${recipe.publishedVersion}?`)) run(() => discardRecipeDraftAction(expected), 'Edits discarded.'); }}>Discard edits</button>}
             {state !== 'published' && <button type="button" className={posStyles.primary} disabled={pending} onClick={publish}>{state === 'unpublished' ? 'Publish to book' : 'Publish changes'}</button>}
             {state === 'published' && <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { if (window.confirm(`Take “${body.name}” out of the book? It stays here as a draft, but linked POS drinks stop counting stock until it is published again.`)) run(() => unpublishRecipeAction(expected), 'Removed from the book.'); }}>Remove from book</button>}

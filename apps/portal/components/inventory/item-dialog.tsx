@@ -20,7 +20,8 @@ function toFields(item: Item): ItemFields {
 }
 const money = (value: number) => `$${value.toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
 
-export function ItemDialog({ item }: { item?: Item }) {
+/** `confirmOpen` asks before opening, for a row whose unsaved count an item save would discard. */
+export function ItemDialog({ item, confirmOpen }: { item?: Item; confirmOpen?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [fields, setFields] = useState<ItemFields>(item ? toFields(item) : blank);
@@ -36,15 +37,26 @@ export function ItemDialog({ item }: { item?: Item }) {
     catch { setError('Could not confirm the change. Refresh and try again.'); }
   });
   const perUnit = unitCost(fields.packages.filter(option => option.bagSize > 0));
+  // A stray click outside or Escape must not throw away a half-typed item with several purchase options.
+  const dirty = open && JSON.stringify(fields) !== JSON.stringify(item ? toFields(item) : blank);
+  const save = () => {
+    if (item && fields.unit !== item.unit && !window.confirm(`Change ${item.name} from ${item.unit} to ${fields.unit}? Nothing is converted: recipes that use it will read their amounts in ${fields.unit}, and the counts keep their numbers.`)) return;
+    run(() => saveInventoryItemAction(item ? { ...fields, id: item.id, expectedVersion: item.version } : fields));
+  };
 
-  return <Dialog open={open} onOpenChange={value => { if (pending) return; setOpen(value); setError(''); if (value) setFields(item ? toFields(item) : blank); }}>
+  return <Dialog open={open} onOpenChange={value => {
+    if (pending) return;
+    if (value && confirmOpen && !window.confirm(confirmOpen)) return;
+    if (!value && dirty && !window.confirm(item ? `Discard your changes to ${item.name}?` : 'Discard this new item?')) return;
+    setOpen(value); setError(''); if (value) setFields(item ? toFields(item) : blank);
+  }}>
     <DialogTrigger asChild><button type="button" className={item ? posStyles.secondary : posStyles.primary} aria-label={item ? `Edit ${item.name}` : undefined}>{item ? 'Edit' : 'Add item'}</button></DialogTrigger>
     <DialogContent className={`${posStyles.deleteDialog} sm:max-w-3xl`} showCloseButton={!pending}>
       <DialogHeader>
         <DialogTitle>{item ? 'Edit item' : 'Add item'}</DialogTitle>
         <DialogDescription>One item per ingredient. Buy it in several sizes or from several suppliers? Add each as a purchase option.{item ? ' Got a delivery? Add its bags to Sealed bags here. For a fresh stock count, use Save count in the stock table.' : ''}</DialogDescription>
       </DialogHeader>
-      <form onSubmit={e => { e.preventDefault(); run(() => saveInventoryItemAction(item ? { ...fields, id: item.id, expectedVersion: item.version } : fields)); }}>
+      <form onSubmit={e => { e.preventDefault(); save(); }}>
         <div className={styles.dialogGrid}>
           <label>Item name<input required maxLength={160} value={fields.name} placeholder="Whole milk" onChange={e => set('name', e.target.value)} />{item && <span className={styles.sub}>Renaming updates every recipe that uses it.</span>}</label>
           <label>Category<select value={fields.category} onChange={e => set('category', e.target.value as ItemFields['category'])}>{itemCategories.map(c => <option key={c}>{c}</option>)}</select></label>
@@ -63,7 +75,7 @@ export function ItemDialog({ item }: { item?: Item }) {
               <span className={styles.sub}>{option.bagSize > 0 ? `${money(option.costPerBag / option.bagSize)} per ${fields.unit}` : 'Enter a bag size'}</span></label>
             <label>Sealed bags<input type="number" inputMode="decimal" min={0} step="any" required value={option.sealedBags} onChange={e => setOption(index, { sealedBags: e.target.valueAsNumber || 0 })} /></label>
             {fields.packages.length > 1 ? <label className={styles.radio}><input type="radio" name="preferred" checked={option.preferred} onChange={() => setOption(index, { preferred: true })} />Preferred</label> : <span />}
-            <button type="button" className={styles.iconButton} aria-label={`Remove purchase option ${index + 1}`} onClick={() => setFields(current => ({ ...current, packages: current.packages.filter((_, i) => i !== index) }))}><X size={16} aria-hidden="true" /></button>
+            <button type="button" className={styles.iconButton} aria-label={`Remove purchase option ${index + 1}`} onClick={() => { if (option.id && option.sealedBags > 0 && !window.confirm(`Remove this purchase option? Its ${fmtQty(option.sealedBags)} sealed bag(s) come off the count when you save.`)) return; setFields(current => ({ ...current, packages: current.packages.filter((_, i) => i !== index) })); }}><X size={16} aria-hidden="true" /></button>
           </div>)}
           <button type="button" className={posStyles.secondary} onClick={() => setFields(current => ({ ...current, packages: [...current.packages, { ...blankOption, preferred: !current.packages.length }] }))}>Add purchase option</button>
           <p className={posStyles.muted} style={{ marginTop: 8 }}>{(() => {

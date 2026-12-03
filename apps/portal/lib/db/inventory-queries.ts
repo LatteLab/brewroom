@@ -237,7 +237,8 @@ function draftOf(drafts: Map<string, InventoryRecipe | null>, drinkName: string)
 export async function getExportData(actor: PosActor) {
   admin(actor);
   return db.transaction(async tx => ({
-    items: await itemsWithPackages(tx),
+    // With usage, so the CSV's "Qty on hand" matches the Stock page rather than the last count.
+    items: (await stockWithUsage(tx)).items,
     equipment: await tx.select().from(inventoryEquipment).orderBy(asc(inventoryEquipment.category), asc(inventoryEquipment.name)),
     recipes: await tx.select().from(inventoryRecipes).orderBy(asc(inventoryRecipes.slug)),
   }), readOnly);
@@ -357,11 +358,14 @@ export async function deleteInventoryItem(actor: PosActor, input: unknown) {
  * Bag size and Sealed bags changes the counts and nothing else. A changed counted total is a new count.
  */
 async function mergeItems(tx: Tx, actor: PosActor, rows: ImportItem[]) {
-  const existing = rows.length ? await tx.select().from(inventoryItems).where(inArray(inventoryItems.name, rows.map(row => row.name))).for('update') : [];
-  const byName = new Map(existing.map(item => [item.name, item]));
+  // Names match regardless of case, as they are unique regardless of case: "whole milk" in a sheet is "Whole milk".
+  const existing = rows.length ? await tx.select().from(inventoryItems).for('update') : [];
+  const byName = new Map(existing.map(item => [item.name.toLowerCase(), item]));
   let added = 0, updated = 0;
   for (const row of rows) {
-    const current = byName.get(row.name); const has = row.provided;
+    const current = byName.get(row.name.toLowerCase()); const has = row.provided;
+    // Units are never converted, so a file that counts an item in another unit would silently rescale every recipe.
+    if (current && has.unit && row.unit !== current.unit) throw new InventoryError(`“${current.name}” is counted in ${current.unit} here but the file says ${row.unit}. Nothing was imported. Fix the file, or change the unit in the item’s Edit dialog if it is really wrong.`);
     if (!current) {
       const [created] = await tx.insert(inventoryItems).values({ ...itemValues(row), updatedBy: actor.id }).returning();
       if (row.packages.length) await tx.insert(inventoryItemPackages).values(row.packages.map(option => ({ ...optionValues(option), itemId: created.id })));
@@ -376,9 +380,9 @@ async function mergeItems(tx: Tx, actor: PosActor, rows: ImportItem[]) {
       const match = byKey.get(packageKey(option.supplier, option.bagSize));
       const preferred = has.preferred ? option.preferred : option.preferred && !keepPreferred;
       if (match) {
-        await tx.update(inventoryItemPackages).set({
-          ...(has.costPerBag ? { costPerBag: option.costPerBag } : {}), ...(has.sealedBags ? { sealedBags: option.sealedBags } : {}), ...(has.preferred ? { preferred } : {}),
-        }).where(eq(inventoryItemPackages.id, match.id));
+        const changes = { ...(has.costPerBag ? { costPerBag: option.costPerBag } : {}), ...(has.sealedBags ? { sealedBags: option.sealedBags } : {}), ...(has.preferred ? { preferred } : {}) };
+        // A row that names an option but leaves its cells blank changes nothing about it.
+        if (Object.keys(changes).length) await tx.update(inventoryItemPackages).set(changes).where(eq(inventoryItemPackages.id, match.id));
       } else await tx.insert(inventoryItemPackages).values({ ...optionValues(option), preferred, itemId: current.id });
     }
     const openAmount = has.openAmount ? row.openAmount : current.openAmount;
@@ -424,26 +428,44 @@ async function freeSlug(tx: Tx, name: string) {
   const taken = new Set((await tx.select({ slug: inventoryRecipes.slug }).from(inventoryRecipes).where(sql`${inventoryRecipes.slug} = ${base} OR ${inventoryRecipes.slug} LIKE ${base + '-%'}`)).map(row => row.slug));
   for (let n = 1; ; n++) { const slug = n === 1 ? base : `${base}-${n}`; if (!taken.has(slug)) return slug; }
 }
+/**
+ * Refuse a recipe name another recipe already uses (by name key: case, accents and punctuation ignored). Two recipes
+ * with one name make same-named POS drinks ambiguous, and a double-clicked Create would otherwise make copies.
+ * Serialised with an advisory lock so two simultaneous creates cannot both pass the check.
+ */
+async function assertRecipeNameFree(tx: Tx, name: string, exceptId?: string) {
+  const key = nameKey(name);
+  if (!key) return;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'inventory-recipe-name:' + key}))`);
+  const clash = (await tx.select().from(inventoryRecipes)).find(recipe => recipe.id !== exceptId
+    && [recipe.published?.name, recipe.draft?.name].some(other => other !== undefined && nameKey(other) === key));
+  if (clash) throw new InventoryError(`A recipe named “${workingBody(clash).name}” is already in the book. Open that one, or choose another name.`);
+}
 export async function createRecipe(actor: PosActor, input: unknown) {
   admin(actor); const { name } = createRecipeSchema.parse(input);
   return unique(db.transaction(async tx => {
+    await assertRecipeNameFree(tx, name);
     const [recipe] = await tx.insert(inventoryRecipes).values({ slug: await freeSlug(tx, name), draft: { name, category: 'Espresso', ingredients: [], steps: [], notes: '' }, updatedBy: actor.id }).returning();
     return recipe;
   }), {}, 'Another recipe was created with that name at the same moment. Try again.');
 }
-async function transition(actor: PosActor, input: unknown, change: (recipe: InventoryRecipe) => Partial<typeof inventoryRecipes.$inferInsert>) {
+async function transition(actor: PosActor, input: unknown, change: (recipe: InventoryRecipe, tx: Tx) => Partial<typeof inventoryRecipes.$inferInsert> | Promise<Partial<typeof inventoryRecipes.$inferInsert>>) {
   const value = recipeTransitionSchema.parse(input);
   return db.transaction(async tx => {
     const [recipe] = await tx.select().from(inventoryRecipes).where(eq(inventoryRecipes.id, value.id)).for('update');
     if (!recipe) throw new InventoryError('That recipe is no longer in the book.');
     if (recipe.version !== value.expectedVersion) throw new InventoryError('This recipe changed. Refresh before continuing.');
-    const [updated] = await tx.update(inventoryRecipes).set({ ...change(recipe), version: recipe.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(inventoryRecipes.id, recipe.id)).returning();
+    const [updated] = await tx.update(inventoryRecipes).set({ ...(await change(recipe, tx)), version: recipe.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(inventoryRecipes.id, recipe.id)).returning();
     return updated;
   });
 }
 export async function saveRecipeDraft(actor: PosActor, input: unknown) {
   admin(actor); const value = saveDraftSchema.parse(input);
-  return transition(actor, { id: value.id, expectedVersion: value.expectedVersion }, () => ({ draft: value.body }));
+  return transition(actor, { id: value.id, expectedVersion: value.expectedVersion }, async (recipe, tx) => {
+    // Only a rename is checked, so a recipe that already shares its name (say, from an import) can still be edited.
+    if (nameKey(value.body.name) !== nameKey(workingBody(recipe).name)) await assertRecipeNameFree(tx, value.body.name, recipe.id);
+    return { draft: value.body };
+  });
 }
 export async function publishRecipe(actor: PosActor, input: unknown) {
   admin(actor);
@@ -464,7 +486,11 @@ export async function discardRecipeDraft(actor: PosActor, input: unknown) {
 /** Pull a recipe out of the book. Its content becomes a draft again, and linked POS drinks stop counting usage. */
 export async function unpublishRecipe(actor: PosActor, input: unknown) {
   admin(actor);
-  return transition(actor, input, recipe => ({ draft: workingBody(recipe), published: null }));
+  return transition(actor, input, recipe => {
+    // Unpublishing over unpublished edits would leave only the edits, and the published version could not be restored.
+    if (recipe.draft && recipe.published) throw new InventoryError('This recipe has unpublished edits. Publish or discard them before removing it from the book.');
+    return { draft: workingBody(recipe), published: null };
+  });
 }
 export async function deleteRecipe(actor: PosActor, input: unknown) {
   admin(actor); const { id } = deleteByIdSchema.parse(input);
@@ -568,9 +594,14 @@ export async function importBundle(actor: PosActor, parsed: unknown) {
     }
 
     let recipesAdded = 0, recipesUpdated = 0;
-    const currentRecipes = new Map((await tx.select().from(inventoryRecipes).for('update')).map(row => [row.slug, row]));
+    const allRecipes = await tx.select().from(inventoryRecipes).for('update');
+    const currentRecipes = new Map(allRecipes.map(row => [row.slug, row]));
+    const recipesByName = new Map<string, InventoryRecipe | null>();
+    for (const recipe of allRecipes) { const key = nameKey(workingBody(recipe).name); if (key) recipesByName.set(key, recipesByName.has(key) ? null : recipe); }
     for (const row of read.recipes) {
-      const current = currentRecipes.get(row.slug);
+      // An exported row names its slug. A hand-written row without one matches the one recipe of the same name, never
+      // a slug guessed from the name: names without Latin letters would otherwise all guess the same slug.
+      const current = row.slugGiven ? currentRecipes.get(row.slug) : recipesByName.get(nameKey(row.body.name)) ?? undefined;
       // A published row lands in the published slot and a draft row in the draft slot, so the split survives a round
       // trip. Unpublished edits already here are kept, and re-importing the same published body is not a new version.
       // jsonb reorders keys, so both sides go through the schema for a stable key order before comparing.
@@ -579,7 +610,10 @@ export async function importBundle(actor: PosActor, parsed: unknown) {
         : unchanged ? {}
         : { published: row.body, publishedVersion: (current?.publishedVersion ?? 0) + 1, publishedAt: new Date(), publishedBy: actor.id };
       if (current) { await tx.update(inventoryRecipes).set({ ...slots, version: current.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(inventoryRecipes.id, current.id)); recipesUpdated++; }
-      else { await tx.insert(inventoryRecipes).values({ slug: row.slug, ...slots, updatedBy: actor.id }); recipesAdded++; }
+      else {
+        const [created] = await tx.insert(inventoryRecipes).values({ slug: row.slugGiven ? row.slug : await freeSlug(tx, row.body.name), ...slots, updatedBy: actor.id }).returning();
+        currentRecipes.set(created.slug, created); recipesAdded++;
+      }
     }
     return { itemsAdded: items.added, itemsUpdated: items.updated, equipmentAdded, equipmentUpdated, recipesAdded, recipesUpdated };
   }), itemUniqueMessages, 'A record changed name during the import. Try again.');

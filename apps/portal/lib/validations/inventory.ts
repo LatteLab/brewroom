@@ -15,6 +15,8 @@ export const ingredientScales = ['fixed', 'syrup', 'ice'] as const;
 
 const amount = z.number().finite().min(0).max(1_000_000);
 const text = (max: number) => z.string().trim().max(max);
+// Zero-width and other invisible format characters would let two visually identical names coexist.
+const name = (max: number) => z.string().transform(value => value.replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '').trim()).pipe(z.string().max(max));
 
 export const ingredientSchema = z.object({
   item: text(160).min(1, 'Pick an inventory item for every ingredient.'),
@@ -56,7 +58,7 @@ export const packagesSchema = z.array(packageFieldsSchema).max(20).superRefine((
 
 /** An ingredient that recipes use, with one or more ways of buying it. Counts, par and usage are per ingredient. */
 export const itemFieldsSchema = z.object({
-  name: text(160).min(1, 'Give the item a name.'),
+  name: name(160).pipe(z.string().min(1, 'Give the item a name.')),
   category: z.enum(itemCategories).catch('Other'),
   unit: z.enum(units),
   openAmount: amount,
@@ -76,7 +78,7 @@ export const countItemSchema = z.object({
 export const deleteByIdSchema = z.object({ id: z.uuid() }).strict();
 
 export const equipmentFieldsSchema = z.object({
-  name: text(160).min(1, 'Give the equipment a name.'),
+  name: name(160).pipe(z.string().min(1, 'Give the equipment a name.')),
   category: z.enum(equipmentCategories).catch('Other'),
   quantity: z.number().int().min(0).max(10_000),
   status: z.enum(equipmentStatuses),
@@ -127,17 +129,19 @@ export const bundleEnvelopeSchema = z.object({
 const numberLike = z.preprocess(value => (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : value), amount);
 // Prototype rows carry one bag size, sealed count and per-unit cost. Portal exports add `costPerBag` and `packages`.
 export const bundleItemSchema = z.object({
-  name: text(160).min(1, 'no name'),
-  category: z.enum(itemCategories).catch('Other'),
+  name: name(160).pipe(z.string().min(1, 'no name')),
+  // A value the portal cannot use skips the row with a reason; it is never swapped for a default that would overwrite.
+  category: z.enum(itemCategories, `category is not one of ${itemCategories.join(', ')}`).optional(),
   unit: z.enum(units, 'unit is not ml, g or each'),
   // Hand-written files often quote numbers. A value that is not a number is reported and the row skipped, never zeroed.
   bagSize: numberLike.optional(), sealedBags: numberLike.optional(), openBag: numberLike.optional(), par: numberLike.optional(), costPerUnit: numberLike.optional(),
   costPerBag: numberLike.optional(),
-  supplier: text(160).catch(''),
-  notes: text(1000).catch(''),
+  supplier: text(160).optional(),
+  notes: text(1000).optional(),
   packages: z.array(packageFieldsSchema.omit({ id: true }).strip()).max(20).optional(),
 }).strip();
 export const bundleEquipmentSchema = equipmentFieldsSchema.extend({
+  category: z.enum(equipmentCategories, `category is not one of ${equipmentCategories.join(', ')}`).default('Other'),
   quantity: z.preprocess(value => (typeof value === 'string' && value.trim() !== '' ? Number(value) : value), z.number().int().min(0).max(10_000)).default(0),
   status: z.enum(equipmentStatuses).default('ok'),
 }).strip();

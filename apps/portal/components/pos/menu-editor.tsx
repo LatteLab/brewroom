@@ -27,6 +27,9 @@ function MenuItemForm({ eventId, item, inventory }: { eventId: string; item?: Po
   const router = useRouter(); const [name, setName] = useState(item?.name ?? ''); const [available, setAvailable] = useState(item?.available ?? true);
   const [options, setOptions] = useState<MenuOptions>(item?.options ?? structuredClone(defaultMenuOptions));
   const [pending, startTransition] = useTransition(); const [message, setMessage] = useState(''); const [error, setError] = useState('');
+  // A saved version resets the fields in place rather than remounting, so the drink's open ingredient edit survives.
+  const [seenVersion, setSeenVersion] = useState(item?.version);
+  if (item && item.version !== seenVersion) { setSeenVersion(item.version); setName(item.name); setAvailable(item.available); setOptions(item.options); }
   return <details className={styles.menuEdit} open={!item}><summary>{item?.name ?? 'Add a drink'} <span>{item ? item.available ? 'Available' : 'Unavailable' : '+'}</span></summary><form className={styles.form} onSubmit={e => { e.preventDefault(); setError(''); setMessage(''); startTransition(async () => { const result = await savePosMenuItemAction({ eventId, ...(item ? { id: item.id, expectedVersion: item.version } : {}), name, options, available }); if (!result.ok) { setError(result.error); return; } setMessage('Menu saved.'); if (!item) setName(''); router.refresh(); }); }}>
     <label>Drink name<input required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
     <label className={styles.checkbox}><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />Available to order</label>
@@ -58,7 +61,7 @@ function SortableDrink({ eventId, item, inventory, pending, move, save }: { even
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       event.preventDefault(); move(event.key === 'ArrowUp' ? -1 : 1);
     }}><GripVertical size={18} aria-hidden="true" /></button>
-    <MenuItemForm key={item.version} eventId={eventId} item={item} inventory={inventory} />
+    <MenuItemForm eventId={eventId} item={item} inventory={inventory} />
   </Reorder.Item>;
 }
 export function MenuEditor({ eventId, menu, inventory }: { eventId: string; menu: PosMenuItem[]; inventory?: MenuRecipes }) {

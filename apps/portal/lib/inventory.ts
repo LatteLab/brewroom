@@ -88,7 +88,14 @@ export function nameKey(name: string) {
 }
 
 export function slugify(name: string) {
-  return String(name || '').toLowerCase().replace(/—|–/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'recipe';
+  const ascii = String(name || '').toLowerCase().replace(/—|–/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (ascii) return ascii;
+  // "抹茶ラテ" and "☕" have no Latin letters; a hash of the name keeps different names on different slugs.
+  const key = nameKey(name);
+  if (!key) return 'recipe';
+  let hash = 0x811c9dc5;
+  for (const char of key) { hash ^= char.codePointAt(0)!; hash = Math.imul(hash, 0x01000193) >>> 0; }
+  return `recipe-${hash.toString(36)}`;
 }
 
 /** Whether one recipe line is used by a drink with this configuration. */
@@ -351,7 +358,8 @@ const CSV_ALIASES: Record<string, string[]> = { 'Bag size': ['Pack size'], 'Seal
 const textCell = (value: string) => value.replace(/^([=+@-])/, "'$1");
 function csvCell(value: string | number) { const s = String(value ?? ''); return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; }
 
-export function inventoryToCsv(items: ItemFields[]) {
+/** "Qty on hand" is the item's current on-hand figure (counted minus usage since), on its first row, as on the Stock page. */
+export function inventoryToCsv(items: (ItemFields & { onHand?: number })[]) {
   const sorted = [...items].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
   const lines = [CSV_COLUMNS.join(',')];
   for (const item of sorted) {
@@ -360,7 +368,7 @@ export function inventoryToCsv(items: ItemFields[]) {
       const first = index === 0; const open = first ? item.openAmount : 0;
       lines.push([
         textCell(item.name), textCell(item.category), item.unit, textCell(option?.supplier ?? ''), option?.bagSize ?? '', option?.sealedBags ?? '',
-        first ? open : '', round((option ? option.bagSize * option.sealedBags : 0) + open), first ? item.par : '',
+        first ? open : '', first ? round(item.onHand ?? countedQuantity(item)) : '', first ? item.par : '',
         option?.costPerBag ?? '', option ? round(perUnit(option), 6) : '', option?.preferred ? 'yes' : '', first ? textCell(item.notes) : '',
       ].map(csvCell).join(','));
     });
@@ -397,38 +405,57 @@ export function csvToInventory(text: string) {
   if (nameAt < 0) return { items: [] as ImportItem[], errors: ['No "Item" column found. Keep the header row from the export.'] };
   const at = { category: col('Category'), unit: col('Unit'), supplier: col('Supplier'), bagSize: col('Bag size'), sealedBags: col('Sealed bags'), openBag: col('Open bag'), par: col('Par level'), costPerBag: col('Cost per bag'), costPerUnit: col('Cost per unit'), preferred: col('Preferred'), notes: col('Notes') };
   const get = (r: string[], i: number) => (i >= 0 && r[i] !== undefined ? r[i].trim().replace(/^'([=+@-])/, '$1') : '');
-  const provided: ImportFields = { category: at.category >= 0, unit: at.unit >= 0, openAmount: at.openBag >= 0, par: at.par >= 0, notes: at.notes >= 0, sealedBags: at.sealedBags >= 0, costPerBag: at.costPerBag >= 0 || at.costPerUnit >= 0, preferred: at.preferred >= 0 };
+  // Rows group by name regardless of case, the same way names are unique in the inventory.
   const byName = new Map<string, ImportItem>(); const rejected = new Set<string>();
+  // A blank cell means "not given", never zero or empty: a count sheet with gaps must not wipe what is already there.
+  // Sealed bags and cost are per purchase option, so they count as given only when every row of the item has them.
+  const optionCells = new Map<string, { sealed: boolean[]; cost: boolean[] }>();
   rows.slice(1).forEach((r, index) => {
-    const name = get(r, nameAt); if (!name || rejected.has(name)) return;
-    const reject = (message: string) => { errors.push(`Row ${index + 2} (${name}): ${message}`); rejected.add(name); byName.delete(name); };
-    const unit = get(r, at.unit) || 'each';
+    const name = get(r, nameAt); const key = name.toLowerCase(); if (!name || rejected.has(key)) return;
+    const reject = (message: string) => { errors.push(`Row ${index + 2} (${name}): ${message}`); rejected.add(key); byName.delete(key); };
+    const unitCell = get(r, at.unit); const unit = unitCell || 'each';
     if (!(units as readonly string[]).includes(unit)) return reject(`unit "${unit}" is not ml, g or each.`);
     const numbers = { bagSize: get(r, at.bagSize), sealedBags: get(r, at.sealedBags), openBag: get(r, at.openBag), par: get(r, at.par), costPerBag: get(r, at.costPerBag), costPerUnit: get(r, at.costPerUnit) };
-    const bad = Object.values(numbers).find(value => value !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0));
+    // One parser for the check and the value, so "0x10" or "1e3" can never pass as one number and land as another.
+    const bad = Object.values(numbers).find(value => value !== '' && (!/^\+?(\d+\.?\d*|\.\d+)$/.test(value) || !Number.isFinite(Number(value))));
     if (bad !== undefined) return reject(`"${bad}" is not a number of zero or more.`);
-    let item = byName.get(name);
+    const num = (value: string) => (value === '' ? 0 : Number(value));
+    let item = byName.get(key);
     if (!item) {
       const category = get(r, at.category);
-      item = { name, unit: unit as ItemFields['unit'], category: (itemCategories as readonly string[]).includes(category) ? category as ItemFields['category'] : 'Other', openAmount: 0, par: finite(numbers.par), notes: get(r, at.notes), packages: [], provided };
-      byName.set(name, item);
-    } else if (item.unit !== unit) return reject(`unit "${unit}" differs from this item's earlier rows.`);
-    item.openAmount = round(item.openAmount + finite(numbers.openBag));
-    const bagSize = finite(numbers.bagSize);
-    if (bagSize <= 0) return;
+      if (category && !(itemCategories as readonly string[]).includes(category)) return reject(`category "${category}" is not one of ${itemCategories.join(', ')}.`);
+      item = { name, unit: unit as ItemFields['unit'], category: (category || 'Other') as ItemFields['category'], openAmount: 0, par: num(numbers.par), notes: get(r, at.notes), packages: [],
+        provided: { category: !!category, unit: !!unitCell, openAmount: false, par: numbers.par !== '', notes: get(r, at.notes) !== '', sealedBags: false, costPerBag: false, preferred: at.preferred >= 0 } };
+      byName.set(key, item); optionCells.set(key, { sealed: [], cost: [] });
+    } else if (unitCell && item.unit !== unit) return reject(`unit "${unit}" differs from this item's earlier rows.`);
+    if (numbers.openBag !== '') { item.openAmount = round(item.openAmount + num(numbers.openBag)); item.provided.openAmount = true; }
+    const bagSize = num(numbers.bagSize);
+    if (bagSize <= 0) {
+      if (numbers.sealedBags !== '' || numbers.costPerBag !== '' || numbers.costPerUnit !== '') return reject('a bag size is needed to know which purchase option the sealed bags or cost belong to.');
+      return;
+    }
     const supplier = get(r, at.supplier);
     if (item.packages.some(option => packageKey(option.supplier, option.bagSize) === packageKey(supplier, bagSize))) return reject(`the purchase option "${supplier || 'no supplier'}, ${bagSize}" appears more than once.`);
-    const costPerBag = numbers.costPerBag !== '' ? finite(numbers.costPerBag) : round(finite(numbers.costPerUnit) * bagSize, 4);
+    const costPerBag = numbers.costPerBag !== '' ? num(numbers.costPerBag) : round(num(numbers.costPerUnit) * bagSize, 4);
     const preferred = /^(yes|y|true|1|x)$/i.test(get(r, at.preferred));
     if (preferred && item.packages.some(option => option.preferred)) return reject('more than one purchase option is marked preferred.');
-    item.packages.push({ supplier, bagSize, costPerBag, sealedBags: finite(numbers.sealedBags), preferred });
+    item.packages.push({ supplier, bagSize, costPerBag, sealedBags: num(numbers.sealedBags), preferred });
+    const cells = optionCells.get(key)!; cells.sealed.push(numbers.sealedBags !== ''); cells.cost.push(numbers.costPerBag !== '' || numbers.costPerUnit !== '');
   });
+  for (const [key, item] of byName) {
+    const cells = optionCells.get(key)!;
+    const all = (list: boolean[]) => list.length > 0 && list.every(Boolean);
+    const some = (list: boolean[]) => list.some(Boolean);
+    if (some(cells.sealed) && !all(cells.sealed)) { errors.push(`${item.name}: fill Sealed bags on every purchase option row, or on none.`); byName.delete(key); continue; }
+    if (some(cells.cost) && !all(cells.cost)) { errors.push(`${item.name}: fill Cost per bag on every purchase option row, or on none.`); byName.delete(key); continue; }
+    item.provided.sealedBags = all(cells.sealed); item.provided.costPerBag = all(cells.cost);
+  }
   return { items: [...byName.values()], errors };
 }
 
 // ---------------------------------------------------------------- bundle
 
-export type BundleRecipe = { slug: string; status: 'published' | 'draft'; body: RecipeBody };
+export type BundleRecipe = { slug: string; slugGiven: boolean; status: 'published' | 'draft'; body: RecipeBody };
 /**
  * One JSON file holding inventory, equipment and recipes. Each inventory row keeps the prototype's single-bag shape,
  * using the option to buy next, with sealed bags expressed in that size so bagSize × sealedBags + openBag is still the
@@ -461,8 +488,8 @@ export function buildBundle(items: ItemFields[], equipment: EquipmentFields[], r
 const bundleInventorySchema = bundleItemSchema.transform((row, context): ItemFields => {
   const bagSize = row.bagSize ?? 0;
   const item = itemFieldsSchema.safeParse({
-    name: row.name, category: row.category, unit: row.unit, openAmount: row.openBag ?? 0, par: row.par ?? 0, notes: row.notes,
-    packages: row.packages ?? (bagSize > 0 ? [{ supplier: row.supplier, bagSize, costPerBag: row.costPerBag ?? round((row.costPerUnit ?? 0) * bagSize, 4), sealedBags: row.sealedBags ?? 0, preferred: false }] : []),
+    name: row.name, category: row.category ?? 'Other', unit: row.unit, openAmount: row.openBag ?? 0, par: row.par ?? 0, notes: row.notes ?? '',
+    packages: row.packages ?? (bagSize > 0 ? [{ supplier: row.supplier ?? '', bagSize, costPerBag: row.costPerBag ?? round((row.costPerUnit ?? 0) * bagSize, 4), sealedBags: row.sealedBags ?? 0, preferred: false }] : []),
   });
   if (item.success) return item.data;
   for (const issue of item.error.issues) context.addIssue({ code: 'custom', message: issue.message });
@@ -482,27 +509,27 @@ export function readBundle(parsed: unknown) {
   if ((value.version ?? 0) > BUNDLE_VERSION) return { ok: false as const, error: `This bundle is version ${value.version} and the portal reads up to ${BUNDLE_VERSION}.` };
   const skipped: string[] = [];
   const label = (row: unknown, kind: string, index: number) => (row && typeof row === 'object' && 'name' in row && typeof row.name === 'string' && row.name ? `${kind} "${row.name}"` : `${kind} row ${index + 1}`);
+  // Each accepted row keeps the keys it really has, so a merge leaves out what the file does not mention. The keys
+  // come from that same row: a later duplicate or invalid row of the same name never decides what the first writes.
   const take = <T,>(rows: unknown[] | undefined, kind: string, schema: z.ZodType<T>, key: (row: T) => string) => {
-    const out: T[] = []; const seen = new Set<string>();
+    const out: { data: T; keys: Set<string> }[] = []; const seen = new Set<string>();
     (rows ?? []).forEach((row, index) => {
       const result = schema.safeParse(row);
       if (!result.success) { skipped.push(`${label(row, kind, index)}: ${result.error.issues[0]?.message ?? 'invalid'}`); return; }
       const k = key(result.data);
       if (seen.has(k)) { skipped.push(`${label(row, kind, index)}: appears more than once`); return; }
-      seen.add(k); out.push(result.data);
+      seen.add(k); out.push({ data: result.data, keys: new Set(Object.keys(row as object)) });
     });
     return out;
   };
-  // Which keys each row really has, so a merge leaves out what the file does not mention.
-  const keysOf = (rows: unknown[] | undefined) => new Map((rows ?? []).flatMap(row => row && typeof row === 'object' && 'name' in row && typeof row.name === 'string' ? [[row.name.trim(), new Set(Object.keys(row))] as const] : []));
-  const itemKeys = keysOf(value.inventory); const equipmentKeys = keysOf(value.equipment);
-  const inventory: ImportItem[] = take(value.inventory, 'inventory', bundleInventorySchema, row => row.name).map(item => {
-    const has = (...keys: string[]) => keys.some(key => itemKeys.get(item.name)?.has(key));
+  const inventory: ImportItem[] = take(value.inventory, 'inventory', bundleInventorySchema, row => row.name.toLowerCase()).map(({ data: item, keys }) => {
+    const has = (...names: string[]) => names.some(name => keys.has(name));
     return { ...item, provided: { category: has('category'), unit: true, openAmount: has('openBag'), par: has('par'), notes: has('notes'), sealedBags: has('sealedBags', 'packages'), costPerBag: has('costPerBag', 'costPerUnit', 'packages'), preferred: has('packages') } };
   });
   const equipment = take(value.equipment, 'equipment', bundleEquipmentSchema, row => row.name)
-    .map(row => ({ ...row, provided: new Set([...(equipmentKeys.get(row.name) ?? [])].filter(key => key in row)) as Set<keyof EquipmentFields> }));
-  const recipes: BundleRecipe[] = take(value.recipes, 'recipe', bundleRecipeSchema, row => row.slug ? slugify(row.slug) : slugify(row.name))
-    .map(row => ({ slug: row.slug ? slugify(row.slug) : slugify(row.name), status: row.status, body: { name: row.name, category: row.category, ingredients: row.ingredients, steps: row.steps, notes: row.notes } }));
+    .map(({ data: row, keys }) => ({ ...row, provided: new Set([...keys].filter(key => key in row)) as Set<keyof EquipmentFields> }));
+  // A row without a slug is matched by name on import (`slugGiven`), never by a slug guessed from its name.
+  const recipes: BundleRecipe[] = take(value.recipes, 'recipe', bundleRecipeSchema, row => row.slug ? `slug:${slugify(row.slug)}` : `name:${nameKey(row.name) || row.name}`)
+    .map(({ data: row }) => ({ slug: row.slug ? slugify(row.slug) : slugify(row.name), slugGiven: !!row.slug, status: row.status, body: { name: row.name, category: row.category, ingredients: row.ingredients, steps: row.steps, notes: row.notes } }));
   return { ok: true as const, inventory, equipment, recipes, skipped, guidelines: value.guidelines?.length ?? 0 };
 }

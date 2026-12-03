@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import { readFile, readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
-import { buildBundle, csvToInventory } from '../lib/inventory';
+import { buildBundle, csvToInventory, inventoryToCsv } from '../lib/inventory';
 import { defaultMenuOptions } from '../lib/validations/pos';
 import type { RecipeBody } from '../lib/validations/inventory';
 
@@ -478,4 +478,72 @@ test('randomized: stock always equals an independent model across orders, voids,
   // Every kind of operation happened, and the untracked drink was ordered but never counted.
   for (const action of ['order', 'void', 'correct', 'count', 'delivery', 'recipe']) assert.ok((tally[action] ?? 0) > 0, `no ${action} in ${steps} steps`);
   assert.ok(orders.some(o => o.drink === 'ignored' && o.valid));
+});
+
+test('adversarial review: imports never blank, rescale or overwrite data they were not clearly given', async () => {
+  const s = suffix();
+  const milk = await inventory.saveInventoryItem(admin, { ...ingredient(`Milk ${s}`, 'ml', 1000, 5, 4, { par: 2000, openAmount: 300 }), category: 'Milk', notes: 'Keep cold' });
+  const before = await stockOf(milk.name);
+  const unchanged = async () => {
+    const after = await stockOf(milk.name);
+    assert.deepEqual([after.openAmount, after.par, after.category, after.notes, after.unit, after.packages[0].sealedBags, after.countedAt.getTime()],
+      [before.openAmount, before.par, before.category, before.notes, before.unit, before.packages[0].sealedBags, before.countedAt.getTime()]);
+  };
+  // A later invalid duplicate of a row never decides which fields the first, valid row writes.
+  const dup = await inventory.importBundle(admin, { format: 'lattelab-data', version: 1, inventory: [{ name: milk.name, unit: 'ml' }, { name: milk.name, unit: 'litre', openBag: 1, par: 1, category: 'X', notes: 'n' }] });
+  assert.equal(dup.skipped.length, 1); await unchanged();
+  // Values the portal cannot use skip the row with a reason instead of becoming "" or Other.
+  await assert.rejects(inventory.importBundle(admin, { format: 'lattelab-data', version: 1, inventory: [{ name: milk.name, unit: 'ml', notes: 'x'.repeat(1001) }, { name: milk.name, unit: 'ml', category: 'Dairy' }] }), /Nothing importable in that file. 2 row/);
+  await unchanged();
+  // Blank CSV cells leave the field alone; a lower-case name is the same item.
+  const sheet = csvToInventory(`Item,Category,Unit,Supplier,Bag size,Sealed bags,Open bag,Par level,Notes\nmilk ${s},,,Supplier,1000,,,,`);
+  assert.deepEqual(sheet.errors, []);
+  assert.deepEqual(await inventory.importInventoryItems(admin, sheet.items), { added: 0, updated: 1 }); await unchanged();
+  // A sheet in another unit is refused whole: units are never converted.
+  await assert.rejects(inventory.importInventoryItems(admin, csvToInventory(`Item,Unit,Supplier,Bag size,Sealed bags\n${milk.name},g,Supplier,1000,3`).items), /counted in ml here/); await unchanged();
+  // Sealed bags without a bag size cannot be placed, so the row is refused rather than reported as an update.
+  assert.match(csvToInventory(`Item,Supplier,Sealed bags\n${milk.name},Supplier,1`).errors[0], /bag size is needed/);
+  assert.match(csvToInventory(`Item,Supplier,Bag size,Sealed bags\n${milk.name},Supplier,0x10,1`).errors[0], /not a number/);
+});
+
+test('adversarial review: recipe names stay unique, non-Latin names never collide, unpublish keeps the published body', async () => {
+  const s = suffix();
+  const first = await inventory.createRecipe(admin, { name: `Café Mocha ${s}` });
+  // A double-clicked Create, or the same name typed with other case or accents, is refused instead of copied.
+  await assert.rejects(inventory.createRecipe(admin, { name: `cafe mocha ${s}` }), /already in the book/);
+  const results = await Promise.allSettled([1, 2, 3].map(() => inventory.createRecipe(admin, { name: `Race ${s}` })));
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1, 'three simultaneous creates make one recipe');
+  // Renaming a draft onto another recipe's name is refused; saving it under its own name is not.
+  const other = await inventory.createRecipe(admin, { name: `Other ${s}` });
+  const body = (name: string): RecipeBody => ({ name, category: 'Espresso', steps: [], notes: '', ingredients: [{ item: 'x', qty: 1, unit: 'g', note: '', when: 'always', scale: 'fixed' }] });
+  await assert.rejects(inventory.saveRecipeDraft(admin, { id: other.id, expectedVersion: other.version, body: body(`CAFÉ MOCHA ${s}`) }), /already in the book/);
+  await inventory.saveRecipeDraft(admin, { id: first.id, expectedVersion: first.version, body: body(`Café Mocha ${s}`) });
+
+  // Names without Latin letters get distinct slugs, and a hand-written bundle row without a slug never overwrites another.
+  const matcha = await inventory.createRecipe(admin, { name: `抹茶ラテ${s}` });
+  const hoji = await inventory.createRecipe(admin, { name: `ほうじ茶ラテ${s}` });
+  assert.notEqual(matcha.slug, hoji.slug);
+  const row = (name: string) => ({ name, status: 'published', ingredients: [{ item: 'x', qty: 1, unit: 'g' }] });
+  const imported = await inventory.importBundle(admin, { format: 'lattelab-data', version: 1, recipes: [row(`チャイ${s}`), row(`ほうじ茶ラテ${s}`)] });
+  assert.deepEqual([imported.recipesAdded, imported.recipesUpdated, imported.skipped], [1, 1, []], 'the new name is added and the same name updates its own recipe');
+  const all = await inventory.listRecipes(admin);
+  assert.equal(all.find(r => r.id === matcha.id)!.published, null, 'the unrelated non-Latin recipe is untouched');
+
+  // Unpublishing over unpublished edits would lose the published version, so it is refused.
+  let recipe = await inventory.saveRecipeDraft(admin, { id: other.id, expectedVersion: other.version, body: body(`Other ${s}`) });
+  recipe = await inventory.publishRecipe(admin, { id: recipe.id, expectedVersion: recipe.version });
+  recipe = await inventory.saveRecipeDraft(admin, { id: recipe.id, expectedVersion: recipe.version, body: { ...body(`Other ${s}`), notes: 'edit' } });
+  await assert.rejects(inventory.unpublishRecipe(admin, { id: recipe.id, expectedVersion: recipe.version }), /unpublished edits/);
+});
+
+test('adversarial review: item names are unique regardless of case and invisible characters; the CSV shows what is on hand now', async () => {
+  const { beans, event, drink } = await setup('recipe');
+  await assert.rejects(inventory.saveInventoryItem(admin, ingredient(beans.name.toUpperCase(), 'g', 1000, 1, 1)), /already has that name/);
+  await assert.rejects(inventory.saveInventoryItem(admin, ingredient(`${beans.name}\u200b`, 'g', 1000, 1, 1)), /already has that name/);
+  await log(event.id, drink, 'Oat', 2);
+  const stock = await stockOf(beans.name);
+  const csv = inventoryToCsv((await inventory.getExportData(admin)).items);
+  const line = csv.split('\r\n').find(l => l.startsWith(beans.name))!.split(',');
+  assert.equal(Number(line[7]), stock.onHand, 'Qty on hand is counted minus usage, as on the Stock page');
+  assert.equal(stock.onHand, stock.counted - 36);
 });

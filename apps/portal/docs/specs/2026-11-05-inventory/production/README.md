@@ -45,7 +45,7 @@ The migration only adds five `inventory_` tables. It changes no existing table o
 
 ## Rehearsal
 
-On December 2, 2026, the scripts ran against a local copy built to match production:
+On December 2, 2026, the scripts ran (and ran again after item names became unique regardless of case) against a local copy built to match production:
 - Supabase's `anon`, `authenticated` and `service_role` roles, with their default table grants;
 - the migration history table, with the three POS rows;
 - the POS tables, a POS event and a drink;
@@ -59,6 +59,7 @@ Results:
 | Apply | Five tables, RLS on, no browser-role grants, eight foreign keys, history row written |
 | Existing tables after apply | Row counts and checksums identical to the pre-check |
 | App against the new tables | Saved an item and read stock (2 × 3,785 + 500 = 8,070 ml) and the event's drinks |
+| Item names | "WHOLE MILK" refused beside "Whole milk", by the database index and by the app |
 | Second apply | Refused: "An inventory table already exists" |
 | Apply with a POS table locked | Gave up after 5 seconds; no tables and no history row left behind |
 | Rollback with inventory data present | Five tables and the history row removed; POS tables and users untouched; existing tables identical to the pre-check |

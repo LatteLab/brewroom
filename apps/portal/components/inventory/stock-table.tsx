@@ -46,7 +46,7 @@ function CountRow({ item }: { item: StockRow }) {
     <td data-label="Status"><StockPill quantity={item.onHand} par={item.par} />{item.par > 0 && <span className={styles.sub} style={{ whiteSpace: 'nowrap' }}>par {fmtQty(item.par)}</span>}</td>
     <td data-label=""><div className={posStyles.actions}>
       <button type="button" className={`${changed ? posStyles.primary : posStyles.secondary} ${styles.noWrap}`} disabled={pending} onClick={save} aria-label={`Save count for ${item.name}`} title="Records what you counted as the new starting point">{pending ? 'Saving…' : 'Save count'}</button>
-      <ItemDialog item={item} />
+      <ItemDialog item={item} confirmOpen={changed ? `You typed a count for ${item.name} that is not saved. Saving an edit to the item discards it. Press Cancel and use Save count first, or OK to edit anyway.` : undefined} />
     </div>{message && <p role="alert" className={posStyles.error}>{message}</p>}</td>
   </tr>;
 }

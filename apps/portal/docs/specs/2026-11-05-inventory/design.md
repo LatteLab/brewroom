@@ -25,7 +25,7 @@ This feature adds `/admin/inventory` so that:
 
 | Table | Purpose |
 | --- | --- |
-| `inventory_items` | One row per ingredient: name (unique key recipes refer to), category, unit (`ml`/`g`/`each`), open amount, `counted_at`, par, notes, `version` |
+| `inventory_items` | One row per ingredient: name (unique regardless of case; the key recipes refer to), category, unit (`ml`/`g`/`each`), open amount, `counted_at`, par, notes, `version` |
 | `inventory_item_packages` | Purchase options for an ingredient: supplier, bag size, **cost per bag**, sealed bags, `preferred`. Unique on item + lower(supplier) + bag size; at most one preferred per item; cascades with the item |
 | `inventory_recipes` | Unique `slug`; `published` and `draft` JSONB bodies; `published_version`; `version` for optimistic concurrency |
 | `inventory_equipment` | Name, category, quantity, status (`ok`/`repair`/`loaned`/`missing`/`retired`), location, custodian, serial, notes, last checked, `version` |
@@ -37,9 +37,11 @@ Rules kept from the prototype:
 
 - **Quantity on hand is derived, never stored**: Σ(bag size × sealed bags) over an item's purchase options, plus its open amount.
 - **Units are never converted.** A recipe line uses its inventory item's unit.
-- **Two recipe bodies.** Editing writes `draft`; only **Publish** changes what POS usage and plans use. Unpublishing returns the content to draft and stops linked drinks counting.
+- **Two recipe bodies.** Editing writes `draft`; only **Publish** changes what POS usage and plans use. Unpublishing returns the content to draft and stops linked drinks counting. It is refused while the recipe also has unpublished edits, so the published body is never thrown away.
+- **Names are unique.** Item names are unique regardless of case, and invisible characters (zero-width spaces, soft hyphens) are removed before saving, so "Whole milk" and "whole milk" cannot both exist. Recipe names are unique by the same name key that matches POS drinks, so a drink never matches two recipes by accident. Names with no Latin letters get a stable slug from a hash of the name.
+- **Units are never changed by accident.** Changing an item's unit in its dialog asks first, because nothing is converted. An import whose unit differs from the item's is refused as a whole.
 - **Recipes refer to items by name**, which keeps the exchange format readable. The prototype's known weakness (a rename orphans recipes) is fixed: renaming an item rewrites references in every recipe body in the same transaction.
-- **Import never deletes, and never blanks.** Inventory and equipment match by name, recipes by slug. Only the columns or keys a file actually has are written to an existing record, so a four-column count sheet changes counts and nothing else. Re-importing a published recipe keeps its unpublished draft and is not a new version unless the body changed.
+- **Import never deletes, and never blanks.** Inventory and equipment match by name, recipes by slug. Only the columns or keys a file actually has are written to an existing record, so a four-column count sheet changes counts and nothing else. In a CSV a blank cell is "not given" too; Sealed bags and Cost per bag must be filled on every purchase-option row of an item or on none. A bundle recipe without a slug matches an existing recipe by name. Re-importing a published recipe keeps its unpublished draft and is not a new version unless the body changed.
 
 ## One ingredient, several ways to buy it
 
@@ -101,6 +103,10 @@ The POS event page's **Inventory** section lists the menu live (archived drinks 
 
 The Stock table sorts **Out**, then **Low** (at or below par), then **OK**, so what needs buying is at the top. An item that any recipe's published or draft lines use cannot be deleted; the dialog names those recipes ("Used by “Mocha”. Remove it from that recipe first."), so a delete never silently breaks a recipe.
 
+## Unsaved edits
+
+Editors that hold typed work ask before it is lost. The recipe editor and a drink's ingredient panel ask before a link leaves the page, before the tab closes, and on Cancel. The item and equipment dialogs ask before Escape, an outside click or the close button discards changes. Editing an item while its stock row has a typed, unsaved count asks first, because the item save would discard the count. A drink's ingredient edit sends the recipe version it started from, so a refresh of the event page while it is open cannot overwrite another admin's change. Saving the drink's menu settings keeps an open ingredient edit.
+
 ## Access
 
 Admin only, the same audience as POS, which is itself admin-only. Every query function, server action and the export route checks it with the POS admin check. Export filenames use the Eastern date.
@@ -109,7 +115,7 @@ Admin only, the same audience as POS, which is itself admin-only. Every query fu
 
 Import and export use the prototype's `lattelab-data` version 1 bundle. A prototype inventory row becomes one ingredient with one purchase option, with cost per bag = cost per unit × bag size. The prototype's real `exchange/bundle.json` (40 items, 38 equipment, 22 recipes) imports with no skipped rows and the same quantity and cost per unit for every item. Exports keep the prototype's single-bag fields, using the option to buy next with sealed bags expressed in that size so `bagSize × sealedBags + openBag` is still the total, and add `costPerBag`, `packages`, and `when`/`scale` on ingredients; the format allows new fields without a version bump. Re-import merges purchase options by supplier and bag size and never deletes one. Guidelines are counted and ignored on import.
 
-The inventory CSV now has one row per purchase option (`Item, Category, Unit, Supplier, Bag size, Sealed bags, Open bag, Qty on hand, Par level, Cost per bag, Cost per unit, Preferred, Notes`). Rows sharing an Item form one ingredient. Prototype sheets with one row per item and `Cost per unit` still import.
+The inventory CSV now has one row per purchase option (`Item, Category, Unit, Supplier, Bag size, Sealed bags, Open bag, Qty on hand, Par level, Cost per bag, Cost per unit, Preferred, Notes`). Rows sharing an Item form one ingredient. `Qty on hand` is the figure now (the last count minus drinks logged since), on the item's first row only. Prototype sheets with one row per item and `Cost per unit` still import.
 
 ## Assumptions to confirm
 
