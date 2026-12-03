@@ -3,12 +3,12 @@ import { z } from 'zod';
 import { db } from './index';
 import { inventoryEquipment, inventoryItemPackages, inventoryItems, inventoryMenuLinks, inventoryRecipes, posDrinkLogs, posEvents, posMenuItems, type InventoryItem, type InventoryItemPackage, type InventoryRecipe } from './schema';
 import {
-  InventoryError, countedQuantity, drinkCapacities, drinkWarnings, readBundle, recipeRefs, resolveDrinkRecipes, slugify, stockMap, usageFromLogs, workingBody,
+  InventoryError, countedQuantity, drinkCapacities, drinkWarnings, nameKey, readBundle, recipeRefs, resolveDrinkRecipes, slugify, stockMap, usageFromLogs, workingBody,
   type ImportItem, type LinkRow, type UsageLog,
 } from '../inventory';
 import { assertPosAdmin, type PosActor } from '../pos';
 import {
-  countItemSchema, createRecipeSchema, deleteByIdSchema, itemFieldsSchema, menuLinkSchema, packageKey, recipeBodySchema, recipeTransitionSchema, saveDraftSchema, saveEquipmentSchema, saveItemSchema,
+  countItemSchema, createRecipeSchema, deleteByIdSchema, drinkIngredientsSchema, itemFieldsSchema, menuLinkSchema, packageKey, recipeBodySchema, recipeTransitionSchema, saveDraftSchema, saveEquipmentSchema, saveItemSchema,
   type ItemFields, type RecipeBody,
 } from '../validations/inventory';
 import { configurationSchema } from '../validations/pos';
@@ -154,27 +154,9 @@ export async function listEquipment(actor: PosActor) {
   return db.select().from(inventoryEquipment).orderBy(asc(inventoryEquipment.category), asc(inventoryEquipment.name));
 }
 
-/** POS events with how many drinks still on each menu have a recipe, and how many servings are planned. */
-export async function listInventoryEvents(actor: PosActor) {
-  admin(actor);
-  return db.transaction(async tx => {
-    const events = await tx.select({ id: posEvents.id, name: posEvents.name, startsAt: posEvents.startsAt, endsAt: posEvents.endsAt }).from(posEvents).orderBy(desc(posEvents.startsAt));
-    const menu = await tx.select({ id: posMenuItems.id, eventId: posMenuItems.eventId, name: posMenuItems.name, planned: inventoryMenuLinks.plannedServings })
-      .from(posMenuItems).leftJoin(inventoryMenuLinks, eq(inventoryMenuLinks.menuItemId, posMenuItems.id)).where(isNull(posMenuItems.archivedAt));
-    const refs = recipeRefs(await tx.select().from(inventoryRecipes));
-    const { links } = resolveDrinkRecipes(menu, await linkRows(tx, menu.map(drink => drink.id)), refs);
-    // Only a published recipe deducts stock, so only those count as linked.
-    const tracked = (id: string) => { const recipeId = links.get(id); return !!recipeId && !!refs.get(recipeId)?.published; };
-    return events.map(event => {
-      const drinks = menu.filter(drink => drink.eventId === event.id);
-      return { ...event, drinks: drinks.length, linked: drinks.filter(drink => tracked(drink.id)).length, planned: drinks.reduce((sum, drink) => sum + (drink.planned ?? 0), 0) };
-    });
-  }, readOnly);
-}
-
 /**
- * Everything the event inventory page needs, read in one snapshot: the POS menu with each drink's recipe and plan,
- * current stock, the event's valid drink logs for actual usage, and drinks running low.
+ * Everything the inventory section of a POS event page needs, read in one snapshot: the menu with each drink's
+ * recipe and plan, current stock, the event's valid drink logs for actual usage, and drinks running low.
  */
 export async function getEventInventory(actor: PosActor, eventId: string) {
   admin(actor); const id = uuid(eventId);
@@ -203,6 +185,36 @@ export async function getEventInventory(actor: PosActor, eventId: string) {
     };
   }, readOnly);
 }
+
+/**
+ * For the POS menu editor: the recipe each current drink uses, with the lines that drink deducts, plus the stock items
+ * and published recipes to choose from. A recipe with unpublished edits is flagged, since editing it from the menu
+ * would bypass them.
+ */
+export async function getMenuRecipes(actor: PosActor, eventId: string) {
+  admin(actor); const id = uuid(eventId);
+  return db.transaction(async tx => {
+    const menu = await tx.select({ id: posMenuItems.id, name: posMenuItems.name }).from(posMenuItems).where(and(eq(posMenuItems.eventId, id), isNull(posMenuItems.archivedAt)));
+    const recipes = await tx.select().from(inventoryRecipes);
+    const byId = new Map(recipes.map(recipe => [recipe.id, recipe]));
+    const rows = await linkRows(tx, menu.map(drink => drink.id));
+    const { links, source } = resolveDrinkRecipes(menu, rows, recipeRefs(recipes));
+    const items = await tx.select({ name: inventoryItems.name, unit: inventoryItems.unit }).from(inventoryItems).orderBy(asc(inventoryItems.name));
+    return {
+      items,
+      recipes: recipes.flatMap(recipe => recipe.published ? [{ id: recipe.id, name: recipe.published.name }] : []).sort((a, b) => a.name.localeCompare(b.name)),
+      drinks: Object.fromEntries(menu.map(drink => {
+        const recipe = byId.get(links.get(drink.id) ?? '');
+        const pinnedRecipeId = rows.get(drink.id)?.recipeId ?? null; const pinned = pinnedRecipeId ? byId.get(pinnedRecipeId) : undefined;
+        return [drink.id, {
+          source: source.get(drink.id)!, pinnedRecipeId, pinnedName: pinned ? workingBody(pinned).name : null,
+          recipe: recipe?.published ? { id: recipe.id, name: recipe.published.name, version: recipe.version, ingredients: recipe.published.ingredients, hasDraft: !!recipe.draft } : null,
+        }];
+      })),
+    };
+  }, readOnly);
+}
+export type MenuRecipes = Awaited<ReturnType<typeof getMenuRecipes>>;
 
 export async function getExportData(actor: PosActor) {
   admin(actor);
@@ -445,8 +457,8 @@ export async function deleteRecipe(actor: PosActor, input: unknown) {
 // ------------------------------------------------------- POS menu links
 
 /**
- * Choose which recipe a POS drink pours (`auto` follows its name, `none` stops tracking) and set its planned servings.
- * Never writes to POS tables.
+ * Choose which recipe a POS drink pours (`auto` follows its name, `none` stops tracking), set its planned servings,
+ * or both. Never writes to POS tables.
  */
 export async function saveMenuLink(actor: PosActor, input: unknown) {
   admin(actor); const value = menuLinkSchema.parse(input);
@@ -456,17 +468,57 @@ export async function saveMenuLink(actor: PosActor, input: unknown) {
     if (!event) throw new InventoryError('Event not found.');
     const [drink] = await tx.select({ id: posMenuItems.id }).from(posMenuItems).where(and(eq(posMenuItems.eventId, value.eventId), eq(posMenuItems.id, value.menuItemId)));
     if (!drink) throw new InventoryError('That drink is not on this event’s menu.');
-    const pinned = value.recipe !== 'auto' && value.recipe !== 'none' ? value.recipe : null;
+    const pinned = value.recipe !== undefined && value.recipe !== 'auto' && value.recipe !== 'none' ? value.recipe : null;
     if (pinned) {
       const [recipe] = await tx.select({ published: inventoryRecipes.published }).from(inventoryRecipes).where(eq(inventoryRecipes.id, pinned));
       if (!recipe) throw new InventoryError('That recipe is no longer in the book.');
       if (!recipe.published) throw new InventoryError('Only published recipes can be linked to a POS drink.');
     }
-    const values = { recipeId: pinned, track: value.recipe !== 'none', plannedServings: value.plannedServings, updatedAt: new Date(), updatedBy: actor.id };
+    // Only what was sent changes; a new row takes the defaults (follow the name, nothing planned) for the rest.
+    const values = {
+      ...(value.recipe !== undefined ? { recipeId: pinned, track: value.recipe !== 'none' } : {}),
+      ...(value.plannedServings !== undefined ? { plannedServings: value.plannedServings } : {}),
+      updatedAt: new Date(), updatedBy: actor.id,
+    };
     const [link] = await tx.insert(inventoryMenuLinks).values({ menuItemId: value.menuItemId, eventId: value.eventId, ...values })
       .onConflictDoUpdate({ target: inventoryMenuLinks.menuItemId, set: values }).returning();
     return link;
   });
+}
+
+/**
+ * Save the ingredients of a POS drink from the menu editor. They belong to the recipe book, not the event: editing a
+ * drink's recipe publishes a new version that every drink using it follows, and a drink with no recipe gets one named
+ * after it, which the next event's drink of the same name picks up too. Never writes to POS tables.
+ */
+export async function saveDrinkIngredients(actor: PosActor, input: unknown) {
+  admin(actor); const value = drinkIngredientsSchema.parse(input);
+  return unique(db.transaction(async tx => {
+    const [event] = await tx.select({ id: posEvents.id }).from(posEvents).where(eq(posEvents.id, value.eventId)).for('share');
+    if (!event) throw new InventoryError('Event not found.');
+    const [drink] = await tx.select({ id: posMenuItems.id, name: posMenuItems.name, archivedAt: posMenuItems.archivedAt }).from(posMenuItems).where(and(eq(posMenuItems.eventId, value.eventId), eq(posMenuItems.id, value.menuItemId)));
+    if (!drink || drink.archivedAt) throw new InventoryError('That drink is not on this event’s menu.');
+    const published = { publishedAt: new Date(), publishedBy: actor.id, updatedAt: new Date(), updatedBy: actor.id };
+    if (value.recipeId) {
+      const [recipe] = await tx.select().from(inventoryRecipes).where(eq(inventoryRecipes.id, value.recipeId)).for('update');
+      if (!recipe) throw new InventoryError('That recipe is no longer in the book. Refresh and try again.');
+      if (recipe.version !== value.expectedVersion) throw new InventoryError('This recipe changed. Refresh before saving again.');
+      if (!recipe.published) throw new InventoryError('That recipe is not in the book. Publish it from the recipe book first.');
+      if (recipe.draft) throw new InventoryError('This recipe has unpublished edits in the recipe book. Publish or discard them there first.');
+      const [updated] = await tx.update(inventoryRecipes).set({ ...published, published: recipeBodySchema.parse({ ...recipe.published, ingredients: value.ingredients }), publishedVersion: recipe.publishedVersion + 1, version: recipe.version + 1 })
+        .where(eq(inventoryRecipes.id, recipe.id)).returning();
+      return updated;
+    }
+    const key = nameKey(drink.name);
+    if (!key) throw new InventoryError('Give the drink a name with letters or numbers first.');
+    // One recipe per name: serialise creators of this name, then make sure no recipe has claimed the drink meanwhile.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'inventory-recipe-name:' + key}))`);
+    const { source } = resolveDrinkRecipes([drink], await linkRows(tx, [drink.id]), recipeRefs(await tx.select().from(inventoryRecipes)));
+    if (source.get(drink.id) !== 'unmatched') throw new InventoryError('This drink already has a recipe. Refresh to see it.');
+    const body = recipeBodySchema.parse({ name: drink.name, category: 'Other', ingredients: value.ingredients, steps: [], notes: '' });
+    const [created] = await tx.insert(inventoryRecipes).values({ ...published, slug: await freeSlug(tx, drink.name), published: body, publishedVersion: 1 }).returning();
+    return created;
+  }), {}, 'Another recipe was saved at the same moment. Refresh and try again.');
 }
 
 // ---------------------------------------------------------------- bundle

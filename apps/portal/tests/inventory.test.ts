@@ -7,6 +7,8 @@ import {
 } from '../lib/inventory';
 import { itemFieldsSchema, type ItemFields, type PackageFields, type RecipeBody } from '../lib/validations/inventory';
 import { defaultMenuOptions, type Configuration } from '../lib/validations/pos';
+import { InventoryError } from '../lib/inventory';
+import { PosError } from '../lib/pos';
 
 const iced: Configuration = { temperature: 'Iced', milk: 'Oat', syrup: 50, ice: 'Light' };
 const hot: Configuration = { temperature: 'Hot', milk: 'Whole', syrup: 100 };
@@ -245,4 +247,27 @@ test('bundles keep the prototype shape, carry purchase options, and report every
   assert.equal(readBundle({ format: 'lattelab-data', version: 2 }).ok, false);
   assert.equal(readBundle([]).ok, false);
   assert.equal(slugify('Oat milk — barista'), 'oat-milk-barista');
+});
+
+test('PR #13’s usage example gives the same totals, and inventory errors are POS errors', () => {
+  // The estimate from the POS stock list PR: per-drink lines with conditions and syrup scaling, a drink with no recipe reported.
+  const body: RecipeBody = { name: 'Latte', category: 'Espresso', steps: [], notes: '', ingredients: [
+    { item: 'beans', qty: 18, unit: 'g', note: '', when: 'always', scale: 'fixed' },
+    { item: 'whole', qty: 200, unit: 'ml', note: '', when: 'whole', scale: 'fixed' },
+    { item: 'oat', qty: 200, unit: 'ml', note: '', when: 'oat', scale: 'fixed' },
+    { item: 'syrup', qty: 20, unit: 'ml', note: '', when: 'always', scale: 'syrup' },
+    { item: 'hot-cup', qty: 1, unit: 'each', note: '', when: 'hot', scale: 'fixed' },
+    { item: 'iced-cup', qty: 1, unit: 'each', note: '', when: 'iced', scale: 'fixed' },
+  ] };
+  const recipes = new Map<string, RecipeRef>([['latte', { id: 'latte', name: 'Latte', published: body }]]);
+  const links = new Map<string, string | null>([['latte-drink', 'latte'], ['mocha-drink', null]]);
+  const at = '2026-11-04T16:00:00Z';
+  const usage = usageFromLogs([
+    { menuItemId: 'latte-drink', configuration: { temperature: 'Iced', milk: 'Oat', syrup: 50, ice: 'Full' }, quantity: 2, recordedAt: at },
+    { menuItemId: 'latte-drink', configuration: { temperature: 'Hot', milk: 'Whole', syrup: 100 }, quantity: 1, recordedAt: at },
+    { menuItemId: 'mocha-drink', configuration: { temperature: 'Hot', milk: 'Whole', syrup: 100 }, quantity: 3, recordedAt: at },
+  ], links, recipes);
+  assert.deepEqual(Object.fromEntries([...usage.byItem].sort()), { beans: 54, 'hot-cup': 1, 'iced-cup': 2, oat: 400, syrup: 40, whole: 200 });
+  assert.equal(usage.drinksUnlinked, 3);
+  assert.ok(new InventoryError('x') instanceof PosError, 'POS pages and actions report inventory errors as their own');
 });

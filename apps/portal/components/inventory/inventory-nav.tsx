@@ -7,7 +7,6 @@ import styles from './inventory.module.css';
 const tabs = [
   { href: '/admin/inventory', label: 'Stock' },
   { href: '/admin/inventory/recipes', label: 'Recipes' },
-  { href: '/admin/inventory/events', label: 'Event planning' },
   { href: '/admin/inventory/equipment', label: 'Equipment' },
   { href: '/admin/inventory/data', label: 'Import / export' },
 ];

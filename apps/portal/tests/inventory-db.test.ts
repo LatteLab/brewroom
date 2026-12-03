@@ -79,7 +79,7 @@ test('a POS drink named like a published recipe deducts stock with no setup; “
   assert.deepEqual([(await stockOf(beans.name)).usedSinceCount, (await stockOf(oat.name)).usedSinceCount], [36, 400], 'no link row was ever written');
   const view = await inventory.getEventInventory(admin, event.id);
   assert.deepEqual([view?.menu[0].source, view?.menu[0].recipeInUse], ['auto', recipe.id]);
-  assert.equal((await inventory.listInventoryEvents(admin)).find(e => e.id === event.id)?.linked, 1);
+  assert.deepEqual([(await inventory.getMenuRecipes(admin, event.id)).drinks[drink.id].source, (await inventory.getMenuRecipes(admin, event.id)).drinks[drink.id].recipe?.id], ['auto', recipe.id], 'the POS menu editor shows the matched recipe');
 
   await inventory.saveMenuLink(admin, { eventId: event.id, menuItemId: drink.id, recipe: 'none', plannedServings: 0 });
   assert.equal((await stockOf(beans.name)).usedSinceCount, 0);
@@ -121,7 +121,8 @@ test('POS logs, voids and corrections flow into stock; a recount resets the base
   const published = (await inventory.listRecipes(admin)).find(r => r.id === recipe.id)!;
   await inventory.unpublishRecipe(admin, { id: recipe.id, expectedVersion: published.version });
   assert.equal((await stockOf(beans.name)).usedSinceCount, 0);
-  assert.equal((await inventory.listInventoryEvents(admin)).find(e => e.id === event.id)?.linked, 0, 'a pinned but unpublished recipe is not counted as tracking');
+  const pinned = (await inventory.getMenuRecipes(admin, event.id)).drinks[drink.id];
+  assert.deepEqual([pinned.source, pinned.recipe, pinned.pinnedRecipeId], ['pinned', null, recipe.id], 'a pinned but unpublished recipe is shown as chosen, with nothing in use');
   const view = await inventory.getEventInventory(admin, event.id);
   assert(view); assert.equal(view.menu[0].logged, 2);
 });
@@ -157,7 +158,7 @@ test('event plans read the live POS menu, keep removed drinks that sold, and nev
   const view = await inventory.getEventInventory(admin, event.id);
   assert(view);
   assert.deepEqual(view.menu.map(d => [d.name, d.plannedServings, d.logged, !!d.archivedAt]), [['Pumpkin Spice Latte', 100, 3, true]], 'a removed drink with no orders drops out');
-  assert.equal((await inventory.listInventoryEvents(admin)).find(e => e.id === event.id)?.planned, 0, 'the list counts only drinks still on the menu');
+  assert.deepEqual((await inventory.getMenuRecipes(admin, event.id)).drinks, {}, 'the menu editor lists only drinks still on the menu');
   assert.equal((await stockOf(beans.name)).usedSinceCount, 54);
 
   await pos.deletePosEvent(admin, { eventId: event.id, nameConfirmation: event.name });
@@ -201,7 +202,7 @@ test('purchase options group one ingredient: edits keep ids, move the preferred 
   await assert.rejects(inventory.saveInventoryItem(admin, { id: milk.id, expectedVersion: swapped.version, name: milk.name, category: 'Milk', unit: 'ml', openAmount: 0, par: 0, notes: '', packages: [{ id: costco.id, supplier: 'Costco', bagSize: 3785, costPerBag: 4.5, sealedBags: 1, preferred: false }] }), /purchase option changed/);
 });
 
-test('renaming an item rewrites recipe references, names stay unique, and deletes leave recipes readable', async () => {
+test('renaming an item rewrites recipe references, names stay unique, and items a recipe uses cannot be deleted', async () => {
   const { beans, recipe, event, drink } = await setup();
   await inventory.saveMenuLink(admin, { eventId: event.id, menuItemId: drink.id, recipe: recipe.id, plannedServings: 0 });
   await log(event.id, drink, 'Oat');
@@ -214,10 +215,18 @@ test('renaming an item rewrites recipe references, names stay unique, and delete
   assert.equal((await stockOf(renamed.name)).usedSinceCount, 18, 'usage survives the rename and the count is unchanged');
   await assert.rejects(inventory.saveInventoryItem(admin, { name: renamed.name, category: 'Coffee', unit: 'g', openAmount: 0, par: 0, notes: '', packages: [] }), /already has that name/);
   await assert.rejects(inventory.saveInventoryItem(admin, { id: beans.id, expectedVersion: current.version, ...fields('Stale') }), /changed/);
+  await assert.rejects(inventory.deleteInventoryItem(admin, { id: beans.id }), new RegExp(`Used by “PSL`), 'a recipe still uses it');
+  assert(await stockOf(renamed.name), 'the refused delete changed nothing');
+  // A draft line counts too, so removing it only from the published version is not enough.
+  const latest = (await inventory.listRecipes(admin)).find(r => r.id === recipe.id)!;
+  const without = { ...latest.published!, ingredients: latest.published!.ingredients.filter(line => line.item !== renamed.name) };
+  const drafted = await inventory.saveRecipeDraft(admin, { id: recipe.id, expectedVersion: latest.version, body: without });
+  await assert.rejects(inventory.deleteInventoryItem(admin, { id: beans.id }), /Used by/);
+  await inventory.publishRecipe(admin, { id: recipe.id, expectedVersion: drafted.version });
   await inventory.deleteInventoryItem(admin, { id: beans.id });
   const [{ count }] = await client`select count(*)::int as count from inventory_item_packages where item_id = ${beans.id}`;
   assert.equal(count, 0, 'purchase options go with their item');
-  assert.equal((await inventory.getRecipeWithStock(admin, recipe.id))?.recipe.published?.ingredients[0].item, renamed.name);
+  await inventory.deleteInventoryItem(admin, { id: beans.id });
 });
 
 test('bundle import merges by name, supplier/size and slug, keeps the draft/published split and never deletes', async () => {
@@ -302,4 +311,60 @@ test('the recipe page lists drinks that pour it by name, and unavailable drinks 
   const plan = await inventory.getEventInventory(admin, event.id);
   assert.notEqual(plan?.menu[0].capacity, null);
   assert.deepEqual(plan?.warnings, []);
+});
+
+test('a POS drink’s ingredients are set from the menu: a new drink gets a recipe by its name that later events reuse', async () => {
+  const { s, beans, oat, event } = await setup();
+  const drink = await pos.savePosMenuItem(admin, { eventId: event.id, name: `Maple Latte ${s}`, options: defaultMenuOptions, available: true });
+  const line = (item: string, qty: number, when: 'always' | 'oat' = 'always') => ({ item, qty, unit: '', note: '', when, scale: 'fixed' as const });
+  const before = (await inventory.getMenuRecipes(admin, event.id)).drinks[drink.id];
+  assert.deepEqual([before.source, before.recipe], ['unmatched', null]);
+  await assert.rejects(inventory.getMenuRecipes(member, event.id), /Administrator/);
+  await assert.rejects(inventory.saveDrinkIngredients(member, { eventId: event.id, menuItemId: drink.id, recipeId: null, ingredients: [line(beans.name, 18)] }), /Administrator/);
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: null, ingredients: [] }), /at least one ingredient/);
+
+  const created = await inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: null, ingredients: [line(beans.name, 18), line(oat.name, 200, 'oat')] });
+  assert.deepEqual([created.published?.name, created.publishedVersion, created.draft], [drink.name, 1, null], 'it is published straight to the book under the drink’s name');
+  const after = (await inventory.getMenuRecipes(admin, event.id)).drinks[drink.id];
+  assert.deepEqual([after.source, after.recipe?.id, after.recipe?.ingredients.length], ['auto', created.id, 2], 'the drink now matches it by name, with no link row');
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: null, ingredients: [line(beans.name, 18)] }), /already has a recipe/);
+  await log(event.id, drink, 'Oat', 2);
+  assert.deepEqual([(await stockOf(beans.name)).usedSinceCount, (await stockOf(oat.name)).usedSinceCount], [36, 400]);
+
+  // The next event's drink of the same name (spelled differently) picks the recipe up with no setup.
+  const next = await pos.createPosEvent(admin, { name: `Next ${s}`, startsAt: '2026-10-08T10:00', endsAt: '2026-10-08T15:00' });
+  const again = await pos.savePosMenuItem(admin, { eventId: next.id, name: `maple latte ${s}!`, options: defaultMenuOptions, available: true });
+  assert.equal((await inventory.getMenuRecipes(admin, next.id)).drinks[again.id].recipe?.id, created.id);
+
+  // Editing from either event publishes a new version that every drink using it follows; POS rows are untouched.
+  const edited = await inventory.saveDrinkIngredients(admin, { eventId: next.id, menuItemId: again.id, recipeId: created.id, expectedVersion: created.version, ingredients: [line(beans.name, 20)] });
+  assert.deepEqual([edited.publishedVersion, edited.published?.ingredients.length], [2, 1]);
+  assert.deepEqual([(await stockOf(beans.name)).usedSinceCount, (await stockOf(oat.name)).usedSinceCount], [40, 0], 'usage since the count follows the published recipe');
+  const [menuDrink] = (await pos.getPosMenu(admin, event.id)).filter(row => row.id === drink.id);
+  assert.equal(menuDrink.version, drink.version, 'an open kiosk keeps its menu version');
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: created.id, expectedVersion: created.version, ingredients: [line(beans.name, 1)] }), /changed/);
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: next.id, menuItemId: drink.id, recipeId: created.id, expectedVersion: edited.version, ingredients: [line(beans.name, 1)] }), /not on this event/);
+
+  // Unpublished edits in the book are never overwritten from the menu.
+  const drafted = await inventory.saveRecipeDraft(admin, { id: created.id, expectedVersion: edited.version, body: { ...edited.published!, notes: 'testing a new ratio' } });
+  assert.equal((await inventory.getMenuRecipes(admin, event.id)).drinks[drink.id].recipe?.hasDraft, true);
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: created.id, expectedVersion: drafted.version, ingredients: [line(beans.name, 1)] }), /unpublished edits/);
+  await assert.rejects(inventory.deleteInventoryItem(admin, { id: beans.id }), new RegExp(`Used by “Maple Latte ${s}”`));
+
+  // A removed drink cannot be edited.
+  const [current] = (await pos.getPosMenu(admin, next.id)).filter(row => row.id === again.id);
+  await pos.removePosMenuItem(admin, { eventId: next.id, id: current.id, expectedVersion: current.version });
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: next.id, menuItemId: again.id, recipeId: created.id, expectedVersion: drafted.version, ingredients: [line(beans.name, 1)] }), /not on this event/);
+});
+
+test('a drink’s recipe choice and planned servings save separately and keep each other', async () => {
+  const { event, drink } = await setup();
+  await assert.rejects(inventory.saveMenuLink(admin, { eventId: event.id, menuItemId: drink.id }), /Nothing to save/);
+  const planned = await inventory.saveMenuLink(admin, { eventId: event.id, menuItemId: drink.id, plannedServings: 30 });
+  assert.deepEqual([planned.recipeId, planned.track, planned.plannedServings], [null, true, 30], 'a new row follows the name by default');
+  const off = await inventory.saveMenuLink(admin, { eventId: event.id, menuItemId: drink.id, recipe: 'none' });
+  assert.deepEqual([off.track, off.plannedServings], [false, 30]);
+  const replanned = await inventory.saveMenuLink(admin, { eventId: event.id, menuItemId: drink.id, plannedServings: 12 });
+  assert.deepEqual([replanned.track, replanned.plannedServings], [false, 12]);
+  assert.equal((await inventory.getEventInventory(admin, event.id))?.menu[0].plannedServings, 12);
 });

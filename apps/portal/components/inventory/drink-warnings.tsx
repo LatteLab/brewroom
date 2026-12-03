@@ -4,7 +4,7 @@ import { capacityPhrase, limitPhrase } from './capacity';
 import styles from './inventory.module.css';
 
 /**
- * The large "running out" warning. Shown on the kiosk, the event plan and the stock page whenever stock can make
+ * The large "running out" warning. Shown on the kiosk, the POS event page and the stock page whenever stock can make
  * DRINKS_LEFT_WARNING or fewer more of a drink type, naming the ingredients that hold it there.
  */
 export function DrinkWarnings({ warnings, compact = false }: { warnings: (DrinkWarning & { eventName?: string })[]; compact?: boolean }) {

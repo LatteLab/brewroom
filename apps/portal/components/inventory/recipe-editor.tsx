@@ -124,13 +124,14 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
     </section>
     <section className={posStyles.section} aria-labelledby="linked-heading">
       <h2 id="linked-heading">POS drinks using this recipe</h2>
-      {linked.length ? <ul className={styles.list}>{linked.map(link => <li key={link.menuItemId}><Link className={posStyles.textLink} href={`/admin/inventory/events/${link.eventId}`}>{link.eventName}</Link> — {link.drinkName} · {formatPosDate(link.startsAt)}</li>)}</ul>
-        : <p className={posStyles.muted}>Not linked yet. Link it to a drink under Event planning once it is published.</p>}
+      {linked.length ? <ul className={styles.list}>{linked.map(link => <li key={link.menuItemId}><Link className={posStyles.textLink} href={`/admin/pos/${link.eventId}#inventory`}>{link.eventName}</Link> — {link.drinkName} · {formatPosDate(link.startsAt)}</li>)}</ul>
+        : <p className={posStyles.muted}>No POS drink uses it yet. A drink with the same name uses it automatically once it is published, or choose it in a drink’s Ingredients in the POS menu.</p>}
     </section>
   </>;
 }
 
-function IngredientEditor({ body, names, stock, edit }: { body: RecipeBody; names: string[]; stock: Map<string, Stock>; edit: (change: (draft: RecipeBody) => void) => void }) {
+/** The ingredient table for editing a recipe, shared by the recipe card and the POS menu editor. */
+export function IngredientEditor({ body, names, stock, edit }: { body: RecipeBody; names: string[]; stock: Map<string, { unit: string }>; edit: (change: (draft: RecipeBody) => void) => void }) {
   return <>
     <div className={styles.tableWrap}><table className={`${styles.table} ${styles.stack}`}>
       <thead><tr><th>Item</th><th className={styles.r}>Per serving</th><th>Used for</th><th>Amount</th><th>Note</th><th></th></tr></thead>

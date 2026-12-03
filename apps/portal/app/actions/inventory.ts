@@ -7,7 +7,7 @@ import { PosError } from '@/lib/pos';
 import { requirePosActor } from '@/lib/pos-access';
 import {
   countInventoryItem, createRecipe, deleteEquipment, deleteInventoryItem, deleteRecipe, discardRecipeDraft, importBundle, importInventoryItems,
-  publishRecipe, saveEquipment, saveInventoryItem, saveMenuLink, saveRecipeDraft, unpublishRecipe,
+  publishRecipe, saveDrinkIngredients, saveEquipment, saveInventoryItem, saveMenuLink, saveRecipeDraft, unpublishRecipe,
 } from '@/lib/db/inventory-queries';
 import { importBundleSchema, importCsvSchema } from '@/lib/validations/inventory';
 
@@ -18,8 +18,9 @@ function failure(error: unknown) {
   console.error('Inventory operation failed', error);
   return { ok: false as const, error: 'Could not confirm the change. Refresh and try again.' };
 }
-// Stock estimates depend on recipes, links and counts together, so every write refreshes the whole tab.
-function refresh() { revalidatePath('/admin/inventory', 'layout'); }
+// Stock estimates depend on recipes, links and counts together, and POS event pages show them beside the menu, so
+// every write refreshes the inventory tab and the POS pages.
+function refresh() { revalidatePath('/admin/inventory', 'layout'); revalidatePath('/admin/pos', 'layout'); }
 
 export async function saveInventoryItemAction(input: unknown) {
   try { const item = await saveInventoryItem(await requirePosActor(), input); refresh(); return { ok: true as const, item }; } catch (error) { return failure(error); }
@@ -65,6 +66,9 @@ export async function deleteRecipeAction(input: unknown) {
 }
 export async function saveMenuLinkAction(input: unknown) {
   try { const link = await saveMenuLink(await requirePosActor(), input); refresh(); return { ok: true as const, link }; } catch (error) { return failure(error); }
+}
+export async function saveDrinkIngredientsAction(input: unknown) {
+  try { const recipe = await saveDrinkIngredients(await requirePosActor(), input); refresh(); return { ok: true as const, recipe }; } catch (error) { return failure(error); }
 }
 export async function importBundleAction(input: unknown) {
   try {

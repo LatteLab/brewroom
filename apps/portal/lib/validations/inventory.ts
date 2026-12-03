@@ -96,10 +96,20 @@ export const saveDraftSchema = z.object({ id: z.uuid(), expectedVersion: z.numbe
 export const recipeTransitionSchema = z.object({ id: z.uuid(), expectedVersion: z.number().int().positive() }).strict();
 
 // `auto` uses the published recipe whose name matches the drink, `none` stops tracking, a UUID pins a recipe.
+// The recipe is chosen in the POS menu editor and planned servings in the event's inventory section, so each save
+// sends one of them and leaves the other as it was.
 export const menuLinkSchema = z.object({
   eventId: z.uuid(), menuItemId: z.uuid(),
-  recipe: z.union([z.literal('auto'), z.literal('none'), z.uuid()]),
-  plannedServings: z.number().int().min(0).max(100_000),
+  recipe: z.union([z.literal('auto'), z.literal('none'), z.uuid()]).optional(),
+  plannedServings: z.number().int().min(0).max(100_000).optional(),
+}).strict().refine(value => value.recipe !== undefined || value.plannedServings !== undefined, 'Nothing to save.');
+
+// Ingredients edited from a POS menu drink. They publish a new version of the recipe the drink uses (`recipeId`), or,
+// for a drink with no recipe yet, create one named after the drink so later events' drinks of that name reuse it.
+export const drinkIngredientsSchema = z.object({
+  eventId: z.uuid(), menuItemId: z.uuid(),
+  recipeId: z.uuid().nullable(), expectedVersion: z.number().int().positive().optional(),
+  ingredients: z.array(ingredientSchema).min(1, 'Add at least one ingredient, or choose “Don’t track” instead.').max(60),
 }).strict();
 
 // The prototype's exchange bundle (docs/data-exchange.md, format "lattelab-data" version 1).

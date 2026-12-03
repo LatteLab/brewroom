@@ -89,3 +89,19 @@
 .makeRow:first-child { border-top:0; padding-top:0; }
 .makeRow > span:last-child { text-align:right; }
 @media(max-width:640px) { .makeRow { flex-direction:column; gap:2px; } .makeRow > span:last-child { text-align:left; } }
+
+/* A POS drink's ingredients, inside its menu card (the layout follows PR #13's ingredients panel). */
+.drinkIngredients { padding:4px 16px 20px; border-top:1px solid #e6e8df; display:grid; gap:10px; }
+.drinkIngredients .banner { margin:0; }
+.drinkIngredientsTop { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:end; gap:12px; margin-top:14px; }
+.drinkIngredientsTop h4 { font-size:13px; font-weight:600; }
+.drinkIngredientsTop label { display:block; font-size:12px; font-weight:550; color:#283c32; flex:0 1 300px; }
+.drinkIngredientsTop select { display:block; width:100%; min-height:44px; margin-top:6px; padding:8px 12px; background:#fffefa; border:1px solid #d8ddcf; border-radius:7px; font-size:14px; color:#283c32; }
+.lineList { list-style:none; padding:0; margin:0; display:grid; gap:6px; font-size:13px; color:#283c32; }
+.lineList li { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; }
+.lineList .sub { display:inline; margin:0; }
+.inventoryUnavailable { color:#697264; font-size:13px; }
+.subheading { font-size:15px; font-weight:600; margin:22px 0 6px; }
+.planned { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+.plannedForm { display:flex; gap:6px; align-items:center; justify-content:flex-end; }
+.plannedForm button { min-height:40px; padding:6px 12px; }

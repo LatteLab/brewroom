@@ -26,7 +26,7 @@ export default async function InventoryStockPage() {
     {nextEvent && <div className={styles.panel} style={{ maxWidth: 'none' }}>
       <div className={posStyles.sectionTop} style={{ marginBottom: 4 }}>
         <div><h2>What stock can make</h2><p className={posStyles.muted}>{nextEvent.name} · {formatPosDate(nextEvent.startsAt)}</p></div>
-        <Link className={posStyles.textLink} href={`/admin/inventory/events/${nextEvent.id}`}>Plan this event</Link>
+        <Link className={posStyles.textLink} href={`/admin/pos/${nextEvent.id}#inventory`}>Plan this event</Link>
       </div>
       <div className={styles.makeList}>{nextEvent.drinks.map(drink => <div className={styles.makeRow} key={drink.id}><span>{drink.name}</span><CapacitySummary capacity={drink.capacity} /></div>)}</div>
     </div>}
