@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { courseDatabase } from "./lib/database";
 import { membership } from "./lib/membership";
 import { basePath } from "./paths";
+import { courseSignInEmail } from "./lib/sign-in-email";
 
 export const authPath = `${basePath}/api/auth`;
 const configured = Boolean(
@@ -71,26 +72,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
               const confirmation = new URL(`${basePath}/login/confirm`, params.url);
               confirmation.searchParams.set("email", identifier);
               confirmation.searchParams.set("token", params.token);
-              const url = confirmation.href;
+              const message = courseSignInEmail(confirmation);
               if (!localInbox) {
-                return Resend({}).sendVerificationRequest({ ...params, url });
-              }
-              const response = await fetch(
-                "http://127.0.0.1:58025/api/v1/send",
-                {
+                const response = await fetch("https://api.resend.com/emails", {
                   method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    From: { Email: "course@example.test" },
-                    To: [{ Email: identifier }],
-                    Subject: "Sign in to MIT 6.S190",
-                    HTML: `<p><a href="${url.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">Sign in to the course workspace</a></p><p>This link expires in 15 minutes.</p>`,
-                    Text: `Open this sign-in link within 15 minutes:\n\n${url}`,
-                  }),
-                },
-              );
-              if (!response.ok)
-                throw new Error("Local course inbox is unavailable.");
+                  headers: {
+                    Authorization: `Bearer ${params.provider.apiKey}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({ from: params.provider.from, to: identifier, ...message }),
+                });
+                if (!response.ok) throw new Error(`Course sign-in email failed (HTTP ${response.status}).`);
+                return;
+              }
+              const response = await fetch("http://127.0.0.1:58025/api/v1/send", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  From: { Email: "course@example.test" },
+                  To: [{ Email: identifier }],
+                  Subject: message.subject,
+                  HTML: message.html,
+                  Text: message.text,
+                }),
+              });
+              if (!response.ok) throw new Error("Local course inbox is unavailable.");
             },
           }),
         ]

@@ -31,7 +31,7 @@ To connect a deployment, open the course project's **Connect** dialog, choose th
 
 Set `COURSE_LOCAL_INBOX=0`, `AUTH_RESEND_KEY` and `EMAIL_FROM` in the Course app’s private environment. Use a sender on a domain verified in the Resend account for that key. Resend’s default `onboarding@resend.dev` sender supports tests to the account owner’s email only. [Resend sender verification](https://resend.com/domains)
 
-Request the link from the local course login using an allowlisted instructor address or enrolled student address. Open the message on the computer running the course preview because the callback points to its local server. Opening the email link shows a confirmation page. Selecting **Continue to workspace** redeems the single-use token and creates the course session. Automated previews can load the confirmation page without signing in.
+Request the link from the local course login using an allowlisted instructor address or enrolled student address. Open the message on the computer running the course preview because the callback points to its local server. Both local and delivered emails use the subject **Your MIT 6.S190 sign-in link**, a branded HTML version, and a plain-text alternative. Opening the email link shows a confirmation page. Selecting **Continue to workspace** redeems the single-use token and creates the course session. Automated previews can load the confirmation page without signing in.
 
 ## Google sign-in with the shared Latte Lab client
 
