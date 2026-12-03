@@ -42,7 +42,19 @@ An independent review and targeted checks found, and this change fixes, with a t
 - the recipe page ignored drinks matched by name; swapping two options' supplier or size failed;
 - CSV lost the preferred option; count times used the app clock instead of the database's; the import limit counted characters, not bytes.
 
+## Follow-up: combined with PR #13 (December 2, 2026)
+
+- [x] Merged `origin/main` and Michelle's PR #13 branch, keeping her commit in history; resolved to PR #12's tables and one migration.
+- [x] `InventoryError extends PosError`; `lib/inventory-access.ts` removed in favour of `requirePosActor` and `assertPosAdmin`.
+- [x] `deleteInventoryItem` refuses items used by any recipe's published or draft lines, under row locks.
+- [x] Stock table sorts Out, Low, OK.
+- [x] `getMenuRecipes` and `saveDrinkIngredients`; `DrinkIngredients` panel in each saved drink of the POS menu editor: recipe choice, read-only lines, inline editing that publishes a new version, creating a recipe named after the drink, and publishing a same-named never-published recipe.
+- [x] `EventInventory` and `PlannedServings` on the POS event page (`#inventory`), loaded in a try/catch; the Event planning pages, `menu-link-row.tsx` and `listInventoryEvents` removed. `menuLinkSchema` saves recipe choice and planned servings separately.
+- [x] Polish from browser testing: an "out of stock" heading when a drink cannot be made at all; the ingredient editor stacks by the drink card's width (CSS container query); clearer milk/temperature help on recipe pages; Eastern-date export filenames.
+
 ## Verification record
+
+- Combined version: `test:inventory` 11 pass, `test:inventory:db` 14 pass, `test:pos` 8 pass, `test:pos:db` 17 pass; typecheck passes; lint has no errors (5 existing warnings); `build` passes with placeholder values. On a disposable database with the prototype bundle imported, the browser run covered: auto-matching a drink to a published recipe; publishing a same-named draft from the menu; creating a recipe from a new drink; pinning another recipe, Don't track and back, each surviving a reload; the draft guard; planned servings and a shopping list checked by hand; kiosk orders deducting, a void restoring and a correction counting once; Save count resetting the baseline and the next order deducting from it; adding an item with two purchase options; CSV import; search and the low filter; a recipe's draft, publish, edit and discard; the delete guard naming a draft; deleting the POS event cascading its links and keeping recipes and items; renaming `inventory_recipes` to confirm the event page and kiosk fail soft and still log; and 375 px layouts without horizontal overflow. The production build showed no console errors on the event and Stock pages.
 
 - After the follow-up: `test:inventory` 10 pass, `test:inventory:db` 8 pass, `test:pos` 8 pass, `test:pos:db` 17 pass. Lint has no errors (5 existing warnings). Migration and `drizzle-kit push` DDL match. The real prototype bundle converts with identical quantities and costs per unit. In the browser, a drink named like a recipe deducted with no setup, a count of 3,000 ml whole milk raised "About 15 Vanilla Latte left" on the Stock page and kiosk, and logging one drink in the kiosk changed it to 14.
 - `pnpm --filter @lattelab/portal test:inventory`: 7 pass (first version).

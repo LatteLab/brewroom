@@ -368,3 +368,21 @@ test('a drink’s recipe choice and planned servings save separately and keep ea
   assert.deepEqual([replanned.track, replanned.plannedServings], [false, 12]);
   assert.equal((await inventory.getEventInventory(admin, event.id))?.menu[0].plannedServings, 12);
 });
+
+test('a drink whose name matches only an unpublished recipe publishes that recipe from the menu instead of a duplicate', async () => {
+  const { s, beans, event } = await setup();
+  const body: RecipeBody = { name: `Hojicha Latte ${s}`, category: 'Tea', steps: ['Whisk', 'Pour'], notes: 'Sift the powder', ingredients: [{ item: beans.name, qty: 5, unit: 'g', note: '', when: 'always', scale: 'fixed' }] };
+  let draft = await inventory.createRecipe(admin, { name: body.name });
+  draft = await inventory.saveRecipeDraft(admin, { id: draft.id, expectedVersion: draft.version, body });
+  const drink = await pos.savePosMenuItem(admin, { eventId: event.id, name: body.name, options: defaultMenuOptions, available: true });
+  const shown = (await inventory.getMenuRecipes(admin, event.id)).drinks[drink.id];
+  assert.deepEqual([shown.source, shown.recipe, shown.draft?.id, shown.draft?.ingredients.length], ['unmatched', null, draft.id, 1], 'the menu offers the draft');
+  const published = await inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: draft.id, expectedVersion: draft.version, ingredients: [{ item: beans.name, qty: 6, unit: 'g', note: '', when: 'always', scale: 'fixed' }] });
+  assert.deepEqual([published.id, published.publishedVersion, published.draft, published.published?.steps, published.published?.notes, published.published?.ingredients[0].qty], [draft.id, 1, null, ['Whisk', 'Pour'], 'Sift the powder', 6], 'method and notes are kept, ingredients come from the menu');
+  assert.equal((await inventory.listRecipes(admin)).filter(r => r.slug.startsWith(draft.slug)).length, 1, 'no duplicate recipe');
+  assert.equal((await inventory.getMenuRecipes(admin, event.id)).drinks[drink.id].recipe?.id, draft.id);
+  // Any other unpublished recipe is still refused from the menu.
+  const other = await inventory.createRecipe(admin, { name: `Something else ${s}` });
+  const second = await pos.savePosMenuItem(admin, { eventId: event.id, name: `Plain ${s}`, options: defaultMenuOptions, available: true });
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: second.id, recipeId: other.id, expectedVersion: other.version, ingredients: [{ item: beans.name, qty: 1, unit: 'g', note: '', when: 'always', scale: 'fixed' }] }), /not in the book/);
+});

@@ -1,6 +1,6 @@
 # Inventory tab, synchronized with POS drink logging
 
-Date: November 5, 2026. This merges the prototype at [LatteLab/inventory-system-draft](https://github.com/LatteLab/inventory-system-draft) (commit `af76533`, v1.5.0) into the portal as an admin tab. See the [implementation plan](implementation-plan.md) for delivery and verification, and the [drink analytics design](../2026-10-29-drink-analytics/design.md) for the POS contract this builds on.
+Date: November 5, 2026. This merges the prototype at [LatteLab/inventory-system-draft](https://github.com/LatteLab/inventory-system-draft) (commit `af76533`, v1.5.0) into the portal as an admin tab. Updated December 2, 2026, when it was combined with Michelle's [PR #13](https://github.com/LatteLab/brewroom/pull/13) (see [Combined with PR #13](#combined-with-pr-13)). See the [implementation plan](implementation-plan.md) for delivery and verification, and the [drink analytics design](../2026-10-29-drink-analytics/design.md) for the POS contract this builds on.
 
 ## Purpose
 
@@ -15,10 +15,10 @@ This feature adds `/admin/inventory` so that:
 
 ## Non-invasive boundary
 
-- New tables only, all prefixed `inventory_`. No POS table, query, action or validation changes. POS logging, corrections, voids and analytics run exactly as before.
+- New tables only, all prefixed `inventory_`. No POS table, query, action or validation changes. POS logging, corrections, voids and analytics run exactly as before. Inventory errors extend `PosError`, and inventory code uses the POS admin check (`requirePosActor`, `assertPosAdmin`).
 - Inventory **reads** `pos_events`, `pos_event_menu_items` and `pos_drink_logs`. It never writes to them.
 - `inventory_menu_links` references `pos_event_menu_items (event_id, id)` with `ON DELETE CASCADE`, so the existing POS event deletion transaction keeps working unchanged.
-- The only edits to existing UI are a sidebar entry, one "Inventory plan" link in the POS event page's section nav, and an optional `notice` slot on the kiosk component that shows the running-low warning. The kiosk page catches inventory errors and shows no warning, so inventory can never stop orders being logged.
+- Edits to existing UI: a sidebar entry; on the POS event page, an **Inventory** section (with a nav link) and an **Ingredients** panel inside each saved drink of the menu editor, through an optional `inventory` prop; and an optional `notice` slot on the kiosk component for the running-low warning. The event page and the kiosk catch inventory errors: the page shows "Inventory could not load" with the menu, kiosk and history still working, and the kiosk shows no warning, so inventory can never stop orders being logged.
 - Inventory does not keep its own event list. The prototype's `events` collection is replaced by POS events, which are the club's events of record for drinks.
 
 ## Data model
@@ -71,7 +71,15 @@ Usage is computed on read from logs whose `voided_at` is null, so voids and corr
 
 ## Which recipe a POS drink pours
 
-POS menus are created fresh for every event, so linking each drink by hand would have to be redone every time. Instead a drink uses the **published recipe whose name matches it** (ignoring case, accents, spacing and punctuation, in any script). Logging that drink deducts the recipe immediately with no setup. On the event page an admin can pin a different published recipe when names differ, or choose **Don't track this drink**. A name shared by two published recipes matches neither, rather than guessing.
+POS menus are created fresh for every event, so linking each drink by hand would have to be redone every time. Instead a drink uses the **published recipe whose name matches it** (ignoring case, accents, spacing and punctuation, in any script). Logging that drink deducts the recipe immediately with no setup. In each drink's **Ingredients** panel in the POS menu, an admin can pin a different published recipe when names differ, or choose **Don't track this drink**. A name shared by two published recipes matches neither, rather than guessing.
+
+The panel also shows and edits the recipe's ingredient lines without leaving the menu. They live in the recipe book, not on the drink, so the next event's drink of the same name reuses them:
+
+- **Edit ingredients** publishes a new version of the drink's recipe. Every drink using that recipe follows it. It is refused while the recipe has unpublished edits in the recipe book, so the two editors never overwrite each other.
+- **Add ingredients**, on a drink with no recipe, creates a published recipe named after the drink (category Other). An advisory lock on the name prevents two admins creating duplicates.
+- **Review and publish**, on a drink whose name matches only a never-published recipe, publishes that recipe with the reviewed lines and keeps its method and notes.
+
+Method, notes and categories stay in the recipe book.
 
 ## What stock can make, and running-low warnings
 
@@ -80,18 +88,22 @@ For each drink with a published recipe, `drinkCapacity` works out how many more 
 When any type is at **20 or fewer** (`DRINKS_LEFT_WARNING`), a large warning names the drink, each limited type and every ingredient at or under 20. It appears:
 
 - on the **kiosk** for that event, refreshing after every logged drink,
-- on the **event planning** page,
+- in the POS event page's **Inventory** section,
 - on the **Stock** page for every POS event that has not ended.
 
 Removed and temporarily unavailable drinks are not warned about. Each drink is assessed as if it had the stock to itself, so two drinks sharing beans can both read "about 20 left" while together they will run out sooner.
 
-## Event planning
+## Inventory on the POS event page
 
-The event page lists the POS menu live (archived drinks remain only if they have valid orders). For each drink an admin can override its recipe and enter planned servings. Demand uses each drink's **default configuration**, because the real hot/iced and milk mix is unknown before service. It covers only the drinks **still to serve** (planned minus already logged), because logged drinks have already come off on hand. Rows show needed versus on hand, and shortfalls round up to whole bags of the option to buy. Planned drinks without a recipe, or with an unpublished one, are named in a banner rather than dropped silently. **Recorded usage** applies each valid log's real configuration to the linked recipe.
+The POS event page's **Inventory** section lists the menu live (archived drinks remain only if they have valid orders) with each drink's recipe, what stock can make now, drinks logged, and planned servings, which save per drink. Demand uses each drink's **default configuration**, because the real hot/iced and milk mix is unknown before service. It covers only the drinks **still to serve** (planned minus already logged), because logged drinks have already come off on hand. Rows show needed versus on hand, and shortfalls round up to whole bags of the option to buy. Planned drinks without a recipe, or with an unpublished one, are named in a banner rather than dropped silently. **Recorded usage** applies each valid log's real configuration to the linked recipe.
+
+## Stock table and deleting items
+
+The Stock table sorts **Out**, then **Low** (at or below par), then **OK**, so what needs buying is at the top. An item that any recipe's published or draft lines use cannot be deleted; the dialog names those recipes ("Used by “Mocha”. Remove it from that recipe first."), so a delete never silently breaks a recipe.
 
 ## Access
 
-Admin only, the same audience as POS, which is itself admin-only. Every query function, server action and the export route checks it.
+Admin only, the same audience as POS, which is itself admin-only. Every query function, server action and the export route checks it with the POS admin check. Export filenames use the Eastern date.
 
 ## Exchange format
 
@@ -111,6 +123,17 @@ The inventory CSV now has one row per purchase option (`Item, Category, Unit, Su
 8. **Deleting a POS event removes its orders from usage**, as it already removes them from analytics, so the estimate rises until the next recount.
 9. **Prototype recipes import as "every drink, fixed amount".** Milk, cup, syrup and ice lines need reviewing after import, or a hot, whole-milk recipe will charge whole milk to oat orders.
 10. **Slugs are fixed at creation.** Renaming a recipe keeps its slug, so re-importing a bundle updates it instead of duplicating it. The prototype derived slugs from the current name.
+
+## Combined with PR #13
+
+[PR #12](https://github.com/LatteLab/brewroom/pull/12) (this design) and Michelle's [PR #13](https://github.com/LatteLab/brewroom/pull/13) both ported the prototype. PR #13 kept stock as an editable estimate and attached ingredients directly to each POS menu drink. The combined version keeps PR #12's data model and derived stock, because they survive recounts, voids and corrections and carry recipes between events, and takes from PR #13:
+
+- editing a drink's ingredients inside the POS menu editor, and showing inventory on the POS event page instead of a separate Event planning tab;
+- sharing the POS admin check and making inventory errors POS errors;
+- refusing to delete an item that recipes use;
+- sorting the stock table by status.
+
+PR #13's estimate-only `on_hand` column and `pos_menu_ingredients` table were not kept, so there is still one additive migration.
 
 ## Out of scope (prototype features not ported yet)
 

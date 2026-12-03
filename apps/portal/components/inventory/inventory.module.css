@@ -18,6 +18,7 @@
 .table .r { text-align:right; font-variant-numeric:tabular-nums; }
 .table input:not([type=checkbox]),.table select { min-height:40px; padding:6px 8px; border:1px solid #d8ddcf; border-radius:6px; background:#fffefa; font-size:14px; color:#283c32; }
 .table input[type=number] { width:96px; text-align:right; }
+.qty { display:inline-flex; align-items:center; gap:6px; } /* keeps a unit beside its amount when a row stacks */
 .short td { background:#fff6f1; }
 .sub { display:block; font-size:11px; color:#697264; margin-top:3px; line-height:1.5; }
 .pill { display:inline-block; font-size:11px; font-weight:550; padding:3px 9px; border-radius:99px; white-space:nowrap; border:1px solid transparent; }
@@ -59,8 +60,10 @@
   .stack td { border:0; padding:5px 10px; display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:right; }
   .stack td::before { content:attr(data-label); font-size:11px; font-weight:600; color:#697264; text-align:left; flex-shrink:0; }
   .stack td[data-label=""]::before { content:none; }
+  .stack td[data-label=""] { justify-content:flex-end; }
   .stack td:first-child { display:block; text-align:left; font-weight:600; }
   .stack td:first-child::before { content:none; }
+  .stack td:first-child select { width:100%; max-width:100%; }
   .stack .r { text-align:right; }
   .toolbar input:not([type=checkbox]),.toolbar select { min-width:0; width:100%; }
   .toolbar label { flex:1 1 140px; }
@@ -91,7 +94,21 @@
 @media(max-width:640px) { .makeRow { flex-direction:column; gap:2px; } .makeRow > span:last-child { text-align:left; } }
 
 /* A POS drink's ingredients, inside its menu card (the layout follows PR #13's ingredients panel). */
-.drinkIngredients { padding:4px 16px 20px; border-top:1px solid #e6e8df; display:grid; gap:10px; }
+.drinkIngredients { padding:4px 16px 20px; border-top:1px solid #e6e8df; display:grid; gap:10px; container:drink-ingredients / inline-size; }
+/* A drink card is narrow even on a wide screen, so its ingredient editor stacks by the card's width, not the window's. */
+@container drink-ingredients (max-width:640px) {
+  .stack thead { display:none; }
+  .stack, .stack tbody, .stack tr, .stack td { display:block; width:100%; }
+  .stack tr { border-bottom:1px solid #e0e4d8; padding:10px 4px; }
+  .stack tr:last-child { border-bottom:0; }
+  .stack td { border:0; padding:5px 10px; display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:right; }
+  .stack td::before { content:attr(data-label); font-size:11px; font-weight:600; color:#697264; text-align:left; flex-shrink:0; }
+  .stack td[data-label=""]::before { content:none; }
+  .stack td[data-label=""] { justify-content:flex-end; }
+  .stack td:first-child { display:block; text-align:left; font-weight:600; }
+  .stack td:first-child::before { content:none; }
+  .stack td:first-child select { width:100%; max-width:100%; }
+}
 .drinkIngredients .banner { margin:0; }
 .drinkIngredientsTop { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:end; gap:12px; margin-top:14px; }
 .drinkIngredientsTop h4 { font-size:13px; font-weight:600; }

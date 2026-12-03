@@ -44,7 +44,7 @@ app/
 │   ├── events/[id]/checkin/    # Mobile check-in mode
 │   ├── users/page.tsx          # Team Directory
 │   ├── users/[id]/page.tsx     # User detail with event history
-│   ├── inventory/              # Stock, recipes, event planning, equipment, import/export
+│   ├── inventory/              # Stock, recipes, equipment, import/export
 │   └── settings/page.tsx       # Admin whitelist & semester config
 ├── (auth)/login/               # Login page
 ├── (user)/user/                # Member portal (protected)
@@ -168,7 +168,7 @@ if (!session?.user) throw new Error("Unauthorized");
 
 **Error boundaries:** Route-group `error.tsx` files (`(admin)`, `(user)`) use shared `components/error-boundary-content.tsx`. `app/global-error.tsx` replaces the root layout entirely — must import `globals.css` directly and load Geist font via `<link>` tag since `next/font` isn't available. All error boundaries report to PostHog via `posthog.captureException()`. Server-side errors captured in `instrumentation.ts` — use `posthog.flush()` (not await on `captureException`) to ensure delivery in serverless.
 
-**Inventory and POS:** Inventory reads POS menus and valid drink logs but never writes POS tables. An item is one ingredient; `inventory_item_packages` are its purchase options, priced per bag (cost per unit is derived). Stock on hand is derived as counted (Σ bag size × sealed bags + open amount) minus usage from valid logs recorded after the item's `counted_at`; never store it. A POS drink uses the published recipe matching its name unless `inventory_menu_links` pins one or sets `track = false`. Only a recipe's `published` body affects usage, plans and the 20-drinks-left warnings. The kiosk shows those warnings through an optional `notice` prop and must keep logging if inventory fails. `inventory_menu_links` cascades with POS menu items, so POS event deletion needs no inventory step. Database test suites that reset POS tables must drop `inventory_` tables first.
+**Inventory and POS:** Inventory reads POS menus and valid drink logs but never writes POS tables. An item is one ingredient; `inventory_item_packages` are its purchase options, priced per bag (cost per unit is derived). Stock on hand is derived as counted (Σ bag size × sealed bags + open amount) minus usage from valid logs recorded after the item's `counted_at`; never store it. A POS drink uses the published recipe matching its name unless `inventory_menu_links` pins one or sets `track = false`. The POS event page shows inventory (`EventInventory`, loaded in a try/catch) and each saved menu drink has a `DrinkIngredients` panel, passed through `MenuEditor`'s optional `inventory` prop; its edits are written to `inventory_recipes`. Inventory code uses `requirePosActor`/`assertPosAdmin`, and `InventoryError` extends `PosError`. Only a recipe's `published` body affects usage, plans and the 20-drinks-left warnings. The kiosk shows those warnings through an optional `notice` prop and must keep logging if inventory fails. `inventory_menu_links` cascades with POS menu items, so POS event deletion needs no inventory step. Database test suites that reset POS tables must drop `inventory_` tables first.
 
 ## Gotchas
 

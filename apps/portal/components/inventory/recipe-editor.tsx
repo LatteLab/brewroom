@@ -101,7 +101,7 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
                 <td data-label="On hand" className={styles.r}>{item ? fmtQty(item.onHand) : <span className={`${styles.pill} ${styles.warn}`}>Not in inventory</span>}</td>
               </tr>; })}</tbody>
             </table></div>
-            <p className={posStyles.muted}>Amounts are at 100% syrup and full ice. In POS, milk lines follow the milk choice, hot and iced lines the temperature, and syrup and ice lines scale with the order.</p>
+            <p className={posStyles.muted}>Amounts are at 100% syrup and full ice. In POS, lines marked for one milk or temperature count only for orders with that choice, and syrup and ice lines scale with the order.</p>
           </>}
         </div>
         <div>
@@ -142,7 +142,7 @@ export function IngredientEditor({ body, names, stock, edit }: { body: RecipeBod
             {!known && <option value={ingredient.item}>{ingredient.item || 'Pick an item'} (not in inventory)</option>}
             {names.map(name => <option key={name}>{name}</option>)}
           </select></td>
-          <td data-label="Per serving" className={styles.r}><input type="number" min={0} step="any" inputMode="decimal" aria-label={`Amount per serving of ${ingredient.item}`} value={ingredient.qty} onChange={e => edit(d => { d.ingredients[index].qty = e.target.valueAsNumber || 0; })} /> {known?.unit ?? ingredient.unit}</td>
+          <td data-label="Per serving" className={styles.r}><span className={styles.qty}><input type="number" min={0} step="any" inputMode="decimal" aria-label={`Amount per serving of ${ingredient.item}`} value={ingredient.qty} onChange={e => edit(d => { d.ingredients[index].qty = e.target.valueAsNumber || 0; })} /> {known?.unit ?? ingredient.unit}</span></td>
           <td data-label="Used for"><select aria-label={`When ${ingredient.item} is used`} value={ingredient.when} onChange={e => edit(d => { d.ingredients[index].when = e.target.value as typeof ingredient.when; })}>{ingredientConditions.map(c => <option key={c} value={c}>{conditionLabels[c]}</option>)}</select></td>
           <td data-label="Amount"><select aria-label={`How ${ingredient.item} scales`} value={ingredient.scale} onChange={e => edit(d => { d.ingredients[index].scale = e.target.value as typeof ingredient.scale; })}>{ingredientScales.map(s => <option key={s} value={s}>{scaleLabels[s]}</option>)}</select></td>
           <td data-label="Note"><input maxLength={200} aria-label={`Note for ${ingredient.item}`} value={ingredient.note} placeholder="optional" onChange={e => edit(d => { d.ingredients[index].note = e.target.value; })} /></td>

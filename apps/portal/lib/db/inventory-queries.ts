@@ -200,6 +200,7 @@ export async function getMenuRecipes(actor: PosActor, eventId: string) {
     const rows = await linkRows(tx, menu.map(drink => drink.id));
     const { links, source } = resolveDrinkRecipes(menu, rows, recipeRefs(recipes));
     const items = await tx.select({ name: inventoryItems.name, unit: inventoryItems.unit }).from(inventoryItems).orderBy(asc(inventoryItems.name));
+    const drafts = draftsByName(recipes);
     return {
       items,
       recipes: recipes.flatMap(recipe => recipe.published ? [{ id: recipe.id, name: recipe.published.name }] : []).sort((a, b) => a.name.localeCompare(b.name)),
@@ -209,12 +210,29 @@ export async function getMenuRecipes(actor: PosActor, eventId: string) {
         return [drink.id, {
           source: source.get(drink.id)!, pinnedRecipeId, pinnedName: pinned ? workingBody(pinned).name : null,
           recipe: recipe?.published ? { id: recipe.id, name: recipe.published.name, version: recipe.version, ingredients: recipe.published.ingredients, hasDraft: !!recipe.draft } : null,
+          // A drink with no published recipe may still have an unpublished one of its name; the menu offers to publish that.
+          draft: source.get(drink.id) === 'unmatched' ? draftOf(drafts, drink.name) : null,
         }];
       })),
     };
   }, readOnly);
 }
 export type MenuRecipes = Awaited<ReturnType<typeof getMenuRecipes>>;
+
+/** Never-published recipes by name key; a name two of them share maps to null, like published name matching. */
+function draftsByName(recipes: InventoryRecipe[]) {
+  const byName = new Map<string, InventoryRecipe | null>();
+  for (const recipe of recipes) {
+    if (recipe.published) continue;
+    const key = nameKey(workingBody(recipe).name);
+    if (key) byName.set(key, byName.has(key) ? null : recipe);
+  }
+  return byName;
+}
+function draftOf(drafts: Map<string, InventoryRecipe | null>, drinkName: string) {
+  const recipe = drafts.get(nameKey(drinkName));
+  return recipe ? { id: recipe.id, name: workingBody(recipe).name, version: recipe.version, ingredients: workingBody(recipe).ingredients } : null;
+}
 
 export async function getExportData(actor: PosActor) {
   admin(actor);
@@ -489,7 +507,8 @@ export async function saveMenuLink(actor: PosActor, input: unknown) {
 /**
  * Save the ingredients of a POS drink from the menu editor. They belong to the recipe book, not the event: editing a
  * drink's recipe publishes a new version that every drink using it follows, and a drink with no recipe gets one named
- * after it, which the next event's drink of the same name picks up too. Never writes to POS tables.
+ * after it (publishing an unpublished recipe of that name if the book has one), which the next event's drink of the
+ * same name picks up too. Never writes to POS tables.
  */
 export async function saveDrinkIngredients(actor: PosActor, input: unknown) {
   admin(actor); const value = drinkIngredientsSchema.parse(input);
@@ -503,7 +522,14 @@ export async function saveDrinkIngredients(actor: PosActor, input: unknown) {
       const [recipe] = await tx.select().from(inventoryRecipes).where(eq(inventoryRecipes.id, value.recipeId)).for('update');
       if (!recipe) throw new InventoryError('That recipe is no longer in the book. Refresh and try again.');
       if (recipe.version !== value.expectedVersion) throw new InventoryError('This recipe changed. Refresh before saving again.');
-      if (!recipe.published) throw new InventoryError('That recipe is not in the book. Publish it from the recipe book first.');
+      if (!recipe.published) {
+        // A never-published recipe of the drink's own name is published with these ingredients, keeping its method and notes.
+        const { source } = resolveDrinkRecipes([drink], await linkRows(tx, [drink.id]), recipeRefs(await tx.select().from(inventoryRecipes)));
+        if (source.get(drink.id) !== 'unmatched' || nameKey(workingBody(recipe).name) !== nameKey(drink.name)) throw new InventoryError('That recipe is not in the book. Publish it from the recipe book first.');
+        const [updated] = await tx.update(inventoryRecipes).set({ ...published, published: recipeBodySchema.parse({ ...workingBody(recipe), ingredients: value.ingredients }), draft: null, publishedVersion: recipe.publishedVersion + 1, version: recipe.version + 1 })
+          .where(eq(inventoryRecipes.id, recipe.id)).returning();
+        return updated;
+      }
       if (recipe.draft) throw new InventoryError('This recipe has unpublished edits in the recipe book. Publish or discard them there first.');
       const [updated] = await tx.update(inventoryRecipes).set({ ...published, published: recipeBodySchema.parse({ ...recipe.published, ingredients: value.ingredients }), publishedVersion: recipe.publishedVersion + 1, version: recipe.version + 1 })
         .where(eq(inventoryRecipes.id, recipe.id)).returning();
