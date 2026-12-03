@@ -66,7 +66,12 @@ export function ItemDialog({ item }: { item?: Item }) {
             <button type="button" className={styles.iconButton} aria-label={`Remove purchase option ${index + 1}`} onClick={() => setFields(current => ({ ...current, packages: current.packages.filter((_, i) => i !== index) }))}><X size={16} aria-hidden="true" /></button>
           </div>)}
           <button type="button" className={posStyles.secondary} onClick={() => setFields(current => ({ ...current, packages: [...current.packages, { ...blankOption, preferred: !current.packages.length }] }))}>Add purchase option</button>
-          <p className={posStyles.muted} style={{ marginTop: 8 }}>{item ? 'Last count' : 'On hand'} {fmtQty(countedQuantity({ openAmount: fields.openAmount, packages: fields.packages }))} {fields.unit}{item && item.usedSinceCount > 0 ? `, before ${fmtQty(item.usedSinceCount)} ${fields.unit} used since` : ''} · average {money(perUnit)} per {fields.unit}</p>
+          <p className={posStyles.muted} style={{ marginTop: 8 }}>{(() => {
+            const counted = countedQuantity({ openAmount: fields.openAmount, packages: fields.packages });
+            const used = item?.usedSinceCount ?? 0;
+            return used > 0 ? `${fmtQty(counted - used)} ${fields.unit} on hand (${fmtQty(counted)} at last count, ${fmtQty(used)} used since)`
+              : `${fmtQty(counted)} ${fields.unit} on hand`;
+          })()} · average {money(perUnit)} per {fields.unit}</p>
         </fieldset>
         {error && <p role="alert" className={posStyles.error}>{error}</p>}
         <DialogFooter className="mt-4">
