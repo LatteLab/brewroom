@@ -6,7 +6,8 @@ import { saveMenuLinkAction } from '@/app/actions/inventory';
 import posStyles from '../pos/pos.module.css';
 import styles from './inventory.module.css';
 
-/** How many of a drink the event expects to serve; the shopping list plans for the ones not yet logged. */
+/** How many of a drink the event expects to serve; the shopping list plans for the ones not yet logged.
+ * Saves on Enter, on Save, or when focus leaves the field, so a typed plan is never silently dropped. */
 export function PlannedServings({ eventId, drink }: { eventId: string; drink: { id: string; name: string; plannedServings: number; logged: number } }) {
   const router = useRouter();
   const [planned, setPlanned] = useState(drink.plannedServings);
@@ -21,7 +22,8 @@ export function PlannedServings({ eventId, drink }: { eventId: string; drink: { 
     } catch { setError('Could not confirm the change. Refresh and try again.'); }
   });
   return <div className={styles.planned}>
-    <form className={styles.plannedForm} onSubmit={e => { e.preventDefault(); if (dirty) save(); }}>
+    <form className={styles.plannedForm} onSubmit={e => { e.preventDefault(); if (dirty) save(); }}
+      onBlur={e => { if (dirty && !pending && !e.currentTarget.contains(e.relatedTarget)) save(); }}>
       <input type="number" min={0} step={1} inputMode="numeric" aria-label={`Planned servings of ${drink.name}`} value={planned} disabled={pending} onChange={e => setPlanned(Math.max(0, Math.floor(e.target.valueAsNumber || 0)))} />
       {dirty && <button type="submit" className={posStyles.primary} disabled={pending}>{pending ? 'Saving…' : 'Save'}</button>}
     </form>

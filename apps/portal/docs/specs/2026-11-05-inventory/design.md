@@ -46,7 +46,7 @@ Rules kept from the prototype:
 The prototype kept one row per bag size, so a second milk supplier or a half-gallon jug became a second "Whole milk" entry. Here an item is the ingredient recipes name, and each way of buying it is a **purchase option** with its own supplier, bag size, cost per bag and sealed count. Counting records sealed bags per option and one open amount for the ingredient. Price changes, new suppliers and new sizes are edits to options, not new items, so recipes, par levels and POS usage never split.
 
 - **Cost per bag is what people enter.** Cost per unit is derived: Σ(cost per bag × sealed) ÷ Σ(bag size × sealed) over options with sealed stock, so a mix of suppliers averages by what is actually on the shelf. With nothing sealed it uses the option to buy next.
-- **The option to buy next** is the one marked preferred, otherwise the cheapest per unit. Shopping lists round shortfalls up to whole bags of it ("3 × Costco · 946 ml").
+- **The option to buy next** is the one marked preferred, otherwise the cheapest per unit. The item dialog shows the Preferred choice only when an item has two or more options, and says which rule applies. Shopping lists round shortfalls up to whole bags of it ("3 × Costco · 946 ml").
 
 ## Recipes respond to POS configurations
 
@@ -95,7 +95,7 @@ Removed and temporarily unavailable drinks are not warned about. Each drink is a
 
 ## Inventory on the POS event page
 
-The POS event page's **Inventory** section lists the menu live (archived drinks remain only if they have valid orders) with each drink's recipe, what stock can make now, drinks logged, and planned servings, which save per drink. Demand uses each drink's **default configuration**, because the real hot/iced and milk mix is unknown before service. It covers only the drinks **still to serve** (planned minus already logged), because logged drinks have already come off on hand. Rows show needed versus on hand, and shortfalls round up to whole bags of the option to buy. Planned drinks without a recipe, or with an unpublished one, are named in a banner rather than dropped silently. **Recorded usage** applies each valid log's real configuration to the linked recipe.
+The POS event page's **Inventory** section lists the menu live (archived drinks remain only if they have valid orders) with each drink's recipe, what stock can make now, drinks logged, and planned servings, which save per drink on Enter, on Save, or when focus leaves the field. Demand uses each drink's **default configuration**, because the real hot/iced and milk mix is unknown before service. It covers only the drinks **still to serve** (planned minus already logged), because logged drinks have already come off on hand. Rows show needed versus on hand, and shortfalls round up to whole bags of the option to buy. Planned drinks without a recipe, or with an unpublished one, are named in a banner rather than dropped silently. **Recorded usage** applies each valid log's real configuration to the linked recipe.
 
 ## Stock table and deleting items
 

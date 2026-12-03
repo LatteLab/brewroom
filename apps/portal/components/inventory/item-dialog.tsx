@@ -55,14 +55,14 @@ export function ItemDialog({ item }: { item?: Item }) {
         </div>
         <fieldset style={{ marginTop: 16 }}>
           <legend className="text-sm font-semibold">Purchase options</legend>
-          <p className={posStyles.muted}>Enter what one bag costs; the cost per {fields.unit} is worked out for you. The preferred option is what shopping lists buy.</p>
+          <p className={posStyles.muted}>Enter what one bag costs; the cost per {fields.unit} is worked out for you.{fields.packages.length > 1 ? ` Shopping lists buy the preferred option${fields.packages.some(option => option.preferred) ? '' : ', or the cheapest per ' + fields.unit + ' while none is marked'}.` : ''}</p>
           {fields.packages.map((option, index) => <div className={styles.optionRow} key={option.id ?? `new-${index}`}>
             <label>Supplier<input maxLength={160} value={option.supplier} placeholder="Costco" onChange={e => setOption(index, { supplier: e.target.value })} /></label>
             <label>Bag size, {fields.unit}<input type="number" inputMode="decimal" min={0} step="any" required value={option.bagSize} onChange={e => setOption(index, { bagSize: e.target.valueAsNumber || 0 })} /></label>
             <label>Cost per bag ($)<input type="number" inputMode="decimal" min={0} step="any" required value={option.costPerBag} onChange={e => setOption(index, { costPerBag: e.target.valueAsNumber || 0 })} />
               <span className={styles.sub}>{option.bagSize > 0 ? `${money(option.costPerBag / option.bagSize)} per ${fields.unit}` : 'Enter a bag size'}</span></label>
             <label>Sealed bags<input type="number" inputMode="decimal" min={0} step="any" required value={option.sealedBags} onChange={e => setOption(index, { sealedBags: e.target.valueAsNumber || 0 })} /></label>
-            <label className={styles.radio}><input type="radio" name="preferred" checked={option.preferred} onChange={() => setOption(index, { preferred: true })} />Preferred</label>
+            {fields.packages.length > 1 ? <label className={styles.radio}><input type="radio" name="preferred" checked={option.preferred} onChange={() => setOption(index, { preferred: true })} />Preferred</label> : <span />}
             <button type="button" className={styles.iconButton} aria-label={`Remove purchase option ${index + 1}`} onClick={() => setFields(current => ({ ...current, packages: current.packages.filter((_, i) => i !== index) }))}><X size={16} aria-hidden="true" /></button>
           </div>)}
           <button type="button" className={posStyles.secondary} onClick={() => setFields(current => ({ ...current, packages: [...current.packages, { ...blankOption, preferred: !current.packages.length }] }))}>Add purchase option</button>
