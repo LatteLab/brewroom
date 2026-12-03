@@ -1,10 +1,5 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { CourseImage } from "../../../components/course-image";
-
-export const metadata: Metadata = {
-  title: "The color of a cup · Sample project",
-};
 
 export default function ColorOfACup() {
   return (

@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { basePath } from "../../../paths";
 
 export const metadata: Metadata = {
-  title: "Confirm course sign-in",
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 };
