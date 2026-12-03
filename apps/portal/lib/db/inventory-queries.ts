@@ -6,17 +6,15 @@ import {
   InventoryError, countedQuantity, drinkCapacities, drinkWarnings, readBundle, recipeRefs, resolveDrinkRecipes, slugify, stockMap, usageFromLogs, workingBody,
   type ImportItem, type LinkRow, type UsageLog,
 } from '../inventory';
-import type { PosActor } from '../pos';
+import { assertPosAdmin, type PosActor } from '../pos';
 import {
   countItemSchema, createRecipeSchema, deleteByIdSchema, itemFieldsSchema, menuLinkSchema, packageKey, recipeBodySchema, recipeTransitionSchema, saveDraftSchema, saveEquipmentSchema, saveItemSchema,
   type ItemFields, type RecipeBody,
 } from '../validations/inventory';
 import { configurationSchema } from '../validations/pos';
 
-// Inventory is an admin tool, like POS. Every exported function checks again.
-function admin(actor: PosActor) {
-  if (!actor.isAdmin) throw new InventoryError('Administrator access is required.');
-}
+// Inventory is an admin tool, like POS, and uses the same check. Every exported function checks again.
+const admin = assertPosAdmin;
 const uuid = (value: unknown) => z.uuid().parse(value);
 const readOnly = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -305,10 +303,22 @@ export async function countInventoryItem(actor: PosActor, input: unknown) {
   });
 }
 
+/**
+ * Delete an item no recipe uses. Recipes name their items, so deleting one in use would quietly stop those drinks
+ * deducting it; the recipes are locked so a concurrent edit cannot add the item back mid-delete.
+ */
 export async function deleteInventoryItem(actor: PosActor, input: unknown) {
   admin(actor); const { id } = deleteByIdSchema.parse(input);
-  await db.delete(inventoryItems).where(eq(inventoryItems.id, id));
-  return id;
+  return db.transaction(async tx => {
+    const [item] = await tx.select({ name: inventoryItems.name }).from(inventoryItems).where(eq(inventoryItems.id, id)).for('update');
+    if (!item) return id;
+    const recipes = await tx.select().from(inventoryRecipes).for('share');
+    const users = recipes.filter(recipe => [recipe.published, recipe.draft].some(body => body?.ingredients.some(line => line.item === item.name)))
+      .map(recipe => workingBody(recipe).name || recipe.slug).sort((a, b) => a.localeCompare(b));
+    if (users.length) throw new InventoryError(`Used by ${users.map(name => `“${name}”`).join(', ')}. Remove it from ${users.length === 1 ? 'that recipe' : 'those recipes'} first.`);
+    await tx.delete(inventoryItems).where(eq(inventoryItems.id, id));
+    return id;
+  });
 }
 
 /**

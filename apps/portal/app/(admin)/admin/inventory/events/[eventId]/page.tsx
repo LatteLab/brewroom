@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
-import { requireInventoryAdmin } from '@/lib/inventory-access';
+import { requirePosActor } from '@/lib/pos-access';
 import { getEventInventory } from '@/lib/db/inventory-queries';
 import { demandRows, eventPlan, fmtMoney, fmtQty, stockMap, usageFromLogs } from '@/lib/inventory';
 import { formatPosDate } from '@/lib/pos';
@@ -13,7 +13,7 @@ import styles from '@/components/inventory/inventory.module.css';
 export const dynamic = 'force-dynamic';
 
 export default async function EventInventoryPage({ params }: { params: Promise<{ eventId: string }> }) {
-  const actor = await requireInventoryAdmin(); const { eventId } = await params;
+  const actor = await requirePosActor(); const { eventId } = await params;
   if (!z.uuid().safeParse(eventId).success) notFound();
   const view = await getEventInventory(actor, eventId); if (!view) notFound();
   const { event, menu, items, recipes, refs, logs, links, warnings } = view;

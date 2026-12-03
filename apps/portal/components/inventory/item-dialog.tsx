@@ -71,7 +71,7 @@ export function ItemDialog({ item }: { item?: Item }) {
         {error && <p role="alert" className={posStyles.error}>{error}</p>}
         <DialogFooter className="mt-4">
           {item && <button type="button" className={posStyles.danger} disabled={pending} onClick={() => {
-            if (!window.confirm(`Delete “${item.name}” and its purchase options? Recipes that use it will show it as not in inventory.`)) return;
+            if (!window.confirm(`Delete “${item.name}” and its purchase options? This cannot be undone.`)) return;
             run(() => deleteInventoryItemAction({ id: item.id }));
           }}>Delete item</button>}
           <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => setOpen(false)}>Cancel</button>

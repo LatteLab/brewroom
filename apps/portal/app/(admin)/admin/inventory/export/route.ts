@@ -1,10 +1,10 @@
-import { requireInventoryAdmin } from '@/lib/inventory-access';
+import { requirePosActor } from '@/lib/pos-access';
 import { getExportData } from '@/lib/db/inventory-queries';
 import { buildBundle, inventoryToCsv } from '@/lib/inventory';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
-  let actor; try { actor = await requireInventoryAdmin(); } catch { return new Response('Administrator access is required.', { status: 403 }); }
+  let actor; try { actor = await requirePosActor(); } catch { return new Response('Administrator access is required.', { status: 403 }); }
   const { items, equipment, recipes } = await getExportData(actor);
   const stamp = new Date().toISOString().slice(0, 10);
   const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { requireInventoryAdmin } from '@/lib/inventory-access';
+import { requirePosActor } from '@/lib/pos-access';
 import { getInventoryStock } from '@/lib/db/inventory-queries';
 import { fmtMoney, stockStatus, unitCost } from '@/lib/inventory';
 import { formatPosDate } from '@/lib/pos';
@@ -11,7 +11,7 @@ import styles from '@/components/inventory/inventory.module.css';
 export const dynamic = 'force-dynamic';
 
 export default async function InventoryStockPage() {
-  const { items, warnings, nextEvent } = await getInventoryStock(await requireInventoryAdmin());
+  const { items, warnings, nextEvent } = await getInventoryStock(await requirePosActor());
   const low = items.filter(item => stockStatus(item.onHand, item.par) !== 'ok').length;
   const value = items.reduce((sum, item) => sum + Math.max(0, item.onHand) * unitCost(item.packages), 0);
   return <section className={posStyles.section} aria-labelledby="stock-heading">

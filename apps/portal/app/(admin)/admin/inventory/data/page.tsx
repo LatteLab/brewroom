@@ -1,10 +1,10 @@
-import { requireInventoryAdmin } from '@/lib/inventory-access';
+import { requirePosActor } from '@/lib/pos-access';
 import { ImportForm } from '@/components/inventory/import-form';
 import posStyles from '@/components/pos/pos.module.css';
 import styles from '@/components/inventory/inventory.module.css';
 
 export default async function InventoryDataPage() {
-  await requireInventoryAdmin();
+  await requirePosActor();
   return <section className={posStyles.section} aria-labelledby="data-heading">
     <h2 id="data-heading">Import / export</h2>
     <p className={posStyles.muted}>Uses the prototype’s exchange format, so data exported from the old recipe-book app (or built with its <code>tools/build_bundle.py</code>) loads here unchanged. Import matches inventory and equipment by name and recipes by slug: a match updates that record, anything new is added, and nothing is ever deleted, so a partial file is safe.</p>

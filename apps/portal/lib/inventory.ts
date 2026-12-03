@@ -3,13 +3,15 @@
 // POS drink configurations. See docs/specs/2026-11-05-inventory/design.md.
 import { z } from 'zod';
 import type { Configuration, MenuOptions } from './validations/pos';
+import { PosError } from './pos';
 import {
   BUNDLE_FORMAT, BUNDLE_VERSION, bundleEnvelopeSchema, bundleEquipmentSchema, bundleItemSchema, bundleRecipeSchema,
   equipmentStatuses, itemCategories, itemFieldsSchema, packageKey, units,
   type EquipmentFields, type Ingredient, type ItemFields, type PackageFields, type RecipeBody,
 } from './validations/inventory';
 
-export class InventoryError extends Error {}
+/** An inventory rule a person can fix. It is a POS error, so POS pages and actions report it the same way. */
+export class InventoryError extends PosError {}
 
 export const conditionLabels: Record<Ingredient['when'], string> = {
   always: 'Every drink', hot: 'Hot only', iced: 'Iced only', whole: 'Whole milk only', oat: 'Oat milk only',

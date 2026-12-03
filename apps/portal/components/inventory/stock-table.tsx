@@ -54,7 +54,10 @@ function CountRow({ item }: { item: StockRow }) {
 export function StockTable({ items }: { items: StockRow[] }) {
   const [search, setSearch] = useState(''); const [category, setCategory] = useState('all'); const [lowOnly, setLowOnly] = useState(false);
   const q = search.trim().toLowerCase();
-  const shown = items.filter(item => (!q || item.name.toLowerCase().includes(q) || item.packages.some(option => option.supplier.toLowerCase().includes(q))) && (category === 'all' || item.category === category) && (!lowOnly || stockStatus(item.onHand, item.par) !== 'ok'));
+  // What needs buying comes first (out, then low), as in the POS stock list; the rest keep category order.
+  const rank = { out: 0, low: 1, ok: 2 } as const;
+  const shown = items.filter(item => (!q || item.name.toLowerCase().includes(q) || item.packages.some(option => option.supplier.toLowerCase().includes(q))) && (category === 'all' || item.category === category) && (!lowOnly || stockStatus(item.onHand, item.par) !== 'ok'))
+    .sort((a, b) => rank[stockStatus(a.onHand, a.par)] - rank[stockStatus(b.onHand, b.par)]);
   return <>
     <div className={styles.toolbar}>
       <label>Search<input type="search" value={search} placeholder="Item or supplier" onChange={e => setSearch(e.target.value)} /></label>

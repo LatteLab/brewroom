@@ -1,4 +1,4 @@
-import { requireInventoryAdmin } from '@/lib/inventory-access';
+import { requirePosActor } from '@/lib/pos-access';
 import { listEquipment } from '@/lib/db/inventory-queries';
 import { equipmentStatusMeta } from '@/lib/inventory';
 import { EquipmentDialog } from '@/components/inventory/equipment-dialog';
@@ -8,7 +8,7 @@ import styles from '@/components/inventory/inventory.module.css';
 export const dynamic = 'force-dynamic';
 
 export default async function EquipmentPage() {
-  const items = await listEquipment(await requireInventoryAdmin());
+  const items = await listEquipment(await requirePosActor());
   const ready = items.reduce((sum, item) => sum + (equipmentStatusMeta[item.status].usable ? item.quantity : 0), 0);
   const attention = items.filter(item => !equipmentStatusMeta[item.status].usable).length;
   return <section className={posStyles.section} aria-labelledby="equipment-heading">
