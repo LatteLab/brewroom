@@ -32,7 +32,7 @@ export function EventInventory({ view }: { view: View }) {
   return <section className={posStyles.section} aria-labelledby="inventory-heading">
     <div className={posStyles.sectionTop}>
       <div><h2 id="inventory-heading">Inventory</h2><p className={posStyles.muted}>Logged drinks come off stock as they are recorded. Set each drink’s ingredients in the menu below.</p></div>
-      <Link href="/admin/inventory" className={posStyles.secondary}>Stock and recipes</Link>
+      <Link href="/admin/inventory" className={`${posStyles.secondary} ${styles.noWrap}`}>Stock and recipes</Link>
     </div>
     <DrinkWarnings warnings={warnings} />
 

@@ -18,6 +18,7 @@
 .table .r { text-align:right; font-variant-numeric:tabular-nums; }
 .table input:not([type=checkbox]),.table select { min-height:40px; padding:6px 8px; border:1px solid #d8ddcf; border-radius:6px; background:#fffefa; font-size:14px; color:#283c32; }
 .table input[type=number] { width:96px; text-align:right; }
+.noWrap { white-space:nowrap; flex-shrink:0; }
 .qty { display:inline-flex; align-items:center; gap:6px; } /* keeps a unit beside its amount when a row stacks */
 .short td { background:#fff6f1; }
 .sub { display:block; font-size:11px; color:#697264; margin-top:3px; line-height:1.5; }
