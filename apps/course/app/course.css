@@ -102,8 +102,16 @@ img {
   gap: 20px;
 }
 .brand {
-  text-decoration: none;
   gap: 18px;
+}
+.brand a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.brand .course-number:hover {
+  text-decoration: underline;
 }
 .latte-logo {
   display: inline-flex;
@@ -125,10 +133,14 @@ img {
   height: auto;
 }
 .course-number {
-  border-left: 1px solid var(--line);
-  padding-left: 17px;
+  gap: 17px;
   font: 13px var(--mono);
   letter-spacing: 0.06em;
+}
+.course-number::before {
+  content: "";
+  height: 1.1em;
+  border-left: 1px solid var(--line);
 }
 .header-row nav {
   gap: 32px;
@@ -602,6 +614,9 @@ footer p {
   margin-bottom: 10px;
 }
 @media (max-width: 880px) {
+  .header-row nav {
+    gap: 18px;
+  }
   .wrap {
     width: calc(100% - 56px);
   }
@@ -640,7 +655,7 @@ footer p {
     font-size: 25px;
   }
   .course-number {
-    display: none;
+    gap: 8px;
   }
   .header-row nav {
     gap: clamp(9px, 3vw, 17px);
@@ -766,7 +781,7 @@ footer p {
   }
 }
 
-@media (max-width: 460px) {
+@media (max-width: 600px) {
   .header-row {
     flex-wrap: wrap;
     padding-block: 10px;

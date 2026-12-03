@@ -8,10 +8,7 @@ import { basePath } from "../paths";
 import { CourseImage } from "../components/course-image";
 
 export const metadata: Metadata = {
-  title: {
-    default: "Engineering the Senses · MIT 6.S190",
-    template: "%s · MIT 6.S190",
-  },
+  title: "MIT 6.S190 | Latte Lab",
   description:
     "Coffee as an Experimental Playground. An MIT EECS project-based course for IAP 2027.",
   openGraph: {
@@ -48,14 +45,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </a>
         <header className="site-header">
           <div className="wrap header-row">
-            <a
-              className="brand"
-              aria-label="Latte Lab home"
-              href="https://lattelab.org"
-            >
-              <LatteLabLogo />
-              <span className="course-number">6.S190</span>
-            </a>
+            <div className="brand">
+              <a aria-label="Latte Lab home" href="https://lattelab.org">
+                <LatteLabLogo />
+              </a>
+              <Link className="course-number" href="/" prefetch={false} aria-label="6.S190 course home">
+                6.S190
+              </Link>
+            </div>
             <nav aria-label="Course navigation">
               <Link prefetch={false} href="/#overview">Overview</Link>
               <Link prefetch={false} href="/#schedule">Schedule</Link>

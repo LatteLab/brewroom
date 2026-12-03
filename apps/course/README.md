@@ -48,8 +48,8 @@ Use the host and port from the course's `AUTH_URL` for other development or stag
 
 - Course headings use self-hosted Bricolage Grotesque Semibold. The Latte Lab wordmark uses Fraunces.
 
-- Course and project links share Cafe’s [social preview image](https://lattelab.org/opengraph-image.png). Cafe owns the artwork, and each course page supplies its own title.
+- Course and project links share Cafe’s [social preview image](https://lattelab.org/opengraph-image.png). Cafe owns the artwork. Course tabs display **MIT 6.S190 | Latte Lab**.
 - [Course folder](https://drive.google.com/drive/folders/16ZVpdi3ffkyxNvOyHNgKpRlcqZj51_oy) and [web specification](https://docs.google.com/document/d/14lzjS8C_G2x5u1hikBM74DZPRv57o_4VfWVJ78LJTRs/edit) provide the course description, layout guidance, and example project topic.
 - [Syllabus](https://drive.google.com/file/d/1AZZvHn0Gcn26flrACwNkwyMwNJoMXAkv/view) is bundled under `public/syllabus.pdf`. Replace it when the teaching team issues an update.
 - The [instructor photos](https://drive.google.com/drive/folders/15cy2YGOoZWNlWhIXz5KimjzwjJN83WJZ) and [PEL logo](https://drive.google.com/file/d/17oYFjvGCYfvJRKXKg1R2yt0BHppjV7_D/view) are served as local WebP assets.
-- The header and footer use Cafe’s beaver-and-cup logo with its lowercase Fraunces lettering. The logo and three November 2026 Taste the Rainbow photos come from Cafe's [brand assets](../cafe/public/brand) and [event gallery](../cafe/public/photos/events). These photos document the club event. Each course page identifies their context. The sample's experimental method is illustrative.
+- The header and footer logos link to the main Latte Lab website. The adjacent **6.S190** header link opens the course homepage. The logo and three November 2026 Taste the Rainbow photos come from Cafe's [brand assets](../cafe/public/brand) and [event gallery](../cafe/public/photos/events). These photos document the club event. Each course page identifies their context. The sample's experimental method is illustrative.

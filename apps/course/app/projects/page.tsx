@@ -1,12 +1,9 @@
-import type { Metadata } from "next";
 import { currentMember } from "../../lib/access";
 import { initialCourse } from "../../lib/course-content";
 import { publishedCourse } from "../../lib/content-store";
 import Link from "next/link";
 import { CourseImage } from "../../components/course-image";
 import { sampleProject } from "../../paths";
-
-export const metadata: Metadata = { title: "Course projects" };
 
 export default async function Projects() {
   const member = await currentMember();
