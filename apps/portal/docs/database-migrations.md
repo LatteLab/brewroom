@@ -47,6 +47,12 @@ Applied to the production `latte-lab` project on October 29, 2026. Migration his
 
 The MCP tool assigned history versions different from the committed filename timestamps. The target also has migrations predating these files. Do not blindly run `supabase db push`, repair history, or replay these files against an existing shared database. Reconcile the baseline and history explicitly before introducing automated migration deployment.
 
-## Pending: inventory migration
+## Inventory migration
 
-[20261105120000_inventory.sql](../lib/db/migrations/20261105120000_inventory.sql) (`inventory`) is not applied to production yet. The [production runbook](specs/2026-11-05-inventory/production/README.md) has the guarded apply, read-only checks, and reviewed rollback, rehearsed on a production-like copy. Apply it before merging the code that reads it, then replace this section with a record row like those above.
+Applied to the production `latte-lab` project on December 3, 2026, through the SQL editor, with the guarded [apply.sql](specs/2026-11-05-inventory/production/apply.sql) from the [production runbook](specs/2026-11-05-inventory/production/README.md). The project had been paused on the Free plan and was resumed first.
+
+| Committed SQL file | Migration name | Production history version | Effect |
+| --- | --- | --- | --- |
+| [20261105120000_inventory.sql](../lib/db/migrations/20261105120000_inventory.sql) | `inventory` | `20261203065822` | Adds the five `inventory_` tables with RLS on, no policies and no browser-role grants; changes no existing table |
+
+Verified the same day with the runbook's read-only checks. Before applying, every pre-check condition held. After applying, `verify.sql` showed five inventory tables with RLS, 0 policies, 0 browser-role grants and 8 foreign keys, and the row counts and checksums of all 23 existing tables matched the pre-check exactly. This records the database change; the Inventory pages reach production only when their code is merged.

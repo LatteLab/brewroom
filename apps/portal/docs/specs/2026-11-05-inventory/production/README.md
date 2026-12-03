@@ -1,6 +1,6 @@
 # Apply the inventory migration to production
 
-These scripts put [20261105120000_inventory.sql](../../../../lib/db/migrations/20261105120000_inventory.sql) on the production `latte-lab` Supabase project. They follow [database-migrations.md](../../../database-migrations.md). Nothing here has been run against production yet.
+These scripts put [20261105120000_inventory.sql](../../../../lib/db/migrations/20261105120000_inventory.sql) on the production `latte-lab` Supabase project. They follow [database-migrations.md](../../../database-migrations.md). They were applied on December 3, 2026; the [release record](../../../database-migrations.md#inventory-migration) has the version and verification.
 
 The migration only adds five `inventory_` tables. It changes no existing table or row. It needs the three POS migrations, which production already has.
 
