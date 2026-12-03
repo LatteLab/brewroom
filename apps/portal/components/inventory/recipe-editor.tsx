@@ -82,7 +82,7 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
       </div>
       {error && <p role="alert" className={posStyles.error}>{error}</p>}
       <p role="status" className={posStyles.muted}>{pending ? 'Saving…' : message}</p>
-      {state === 'changed' && !editing && <div className={styles.banner}>This recipe has edits that are not published. Stock usage and event plans still use version {recipe.publishedVersion}.</div>}
+      {state === 'changed' && !editing && <div className={styles.banner}>This page shows unpublished edits. Stock usage, event plans and POS menus still use version {recipe.publishedVersion} until you publish.</div>}
 
       {body.ingredients.length > 0 && <p className={styles.summary}>
         <span>Stock can make <CapacitySummary capacity={capacity} compact /></span>

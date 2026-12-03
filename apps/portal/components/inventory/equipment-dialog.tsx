@@ -28,7 +28,7 @@ export function EquipmentDialog({ item }: { item?: InventoryEquipment }) {
     catch { setError('Could not confirm the change. Refresh and try again.'); }
   });
   return <Dialog open={open} onOpenChange={value => { if (pending) return; setOpen(value); setError(''); if (value) setFields(item ? toFields(item) : blank); }}>
-    <DialogTrigger asChild><button type="button" className={item ? posStyles.secondary : posStyles.primary} aria-label={item ? `Edit ${item.name}` : undefined}>{item ? 'Edit' : 'Add equipment'}</button></DialogTrigger>
+    <DialogTrigger asChild><button type="button" className={item ? posStyles.secondary : `${posStyles.primary} ${styles.noWrap}`} aria-label={item ? `Edit ${item.name}` : undefined}>{item ? 'Edit' : 'Add equipment'}</button></DialogTrigger>
     <DialogContent className={posStyles.deleteDialog} showCloseButton={!pending}>
       <DialogHeader><DialogTitle>{item ? 'Edit equipment' : 'Add equipment'}</DialogTitle>
         <DialogDescription>Equipment is not consumed, so there is no par level or bag count. Anything not marked Ready counts as zero available.</DialogDescription></DialogHeader>

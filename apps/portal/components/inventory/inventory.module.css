@@ -5,6 +5,8 @@
 .tabs a { white-space:nowrap; padding:11px 14px; font-size:13px; color:#596550; text-decoration:none; border-bottom:2px solid transparent; min-height:44px; display:flex; align-items:center; }
 .tabs a[aria-current=page] { color:#283c32; border-bottom-color:#354e37; font-weight:600; }
 .tabs a:focus-visible { outline:3px solid #a47d43; outline-offset:-3px; }
+/* The tab bar already draws a rule, so the page section right under it does not draw a second one. */
+.tabs + section, .tabs + * > section:first-child { border-top:0; margin-top:14px; padding-top:0; }
 .toolbar { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin:16px 0; }
 .toolbar label { display:block; font-size:12px; font-weight:550; color:#283c32; }
 .toolbar .toggle { display:flex; align-items:center; gap:9px; min-height:44px; cursor:pointer; }
