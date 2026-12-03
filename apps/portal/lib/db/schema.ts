@@ -167,7 +167,7 @@ export const registrationAuditLog = pgTable('registration_audit_log', {
   actorId: text('actor_id').references(() => users.id, { onDelete: 'set null' }),
   actorType: text('actor_type').notNull(), // 'user', 'admin', 'system'
   createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}).enableRLS();
 
 // Semesters table - tracks academic semesters for lottery scoping
 export const semesters = pgTable('semesters', {
@@ -212,7 +212,7 @@ export const eventEditLog = pgTable('event_edit_log', {
   changedBy: text('changed_by').notNull().references(() => users.id),
   changedAt: timestamp('changed_at').defaultNow().notNull(),
   changes: json('changes').$type<Record<string, { old: unknown; new: unknown }>>().notNull(),
-});
+}).enableRLS();
 
 // ============================================================================
 // Type Exports

@@ -20,8 +20,8 @@ const nonAdmin = { id: 'pos-test-member', email: 'member@example.invalid', isAdm
 const outsider = { id: 'outsider', email: 'no-access@example.invalid', isAdmin: false };
 
 before(async () => {
-  await client.unsafe('DROP TABLE IF EXISTS inventory_menu_links; DROP TABLE IF EXISTS inventory_item_packages; DROP TABLE IF EXISTS inventory_items; DROP TABLE IF EXISTS inventory_recipes; DROP TABLE IF EXISTS inventory_equipment; DROP TABLE IF EXISTS pos_drink_logs; DROP TABLE IF EXISTS pos_event_menu_items; DROP TABLE IF EXISTS pos_events; DROP TABLE IF EXISTS users;');
-  await client.unsafe(`CREATE TABLE users (id text PRIMARY KEY, email text UNIQUE); INSERT INTO users VALUES ('pos-test-admin','pos-admin@example.invalid'),('pos-test-admin-2','pos-admin-2@example.invalid');`);
+  await client.unsafe('DROP TABLE IF EXISTS inventory_menu_links; DROP TABLE IF EXISTS inventory_item_packages; DROP TABLE IF EXISTS inventory_items; DROP TABLE IF EXISTS inventory_recipes; DROP TABLE IF EXISTS inventory_equipment; DROP TABLE IF EXISTS pos_drink_logs; DROP TABLE IF EXISTS pos_event_menu_items; DROP TABLE IF EXISTS pos_events; DROP TABLE IF EXISTS registration_audit_log; DROP TABLE IF EXISTS event_edit_log; DROP TABLE IF EXISTS users;');
+  await client.unsafe(`CREATE TABLE users (id text PRIMARY KEY, email text UNIQUE); INSERT INTO users VALUES ('pos-test-admin','pos-admin@example.invalid'),('pos-test-admin-2','pos-admin-2@example.invalid'); CREATE TABLE registration_audit_log (id uuid PRIMARY KEY); CREATE TABLE event_edit_log (id uuid PRIMARY KEY);`);
   const migrations = (await readdir(new URL('../lib/db/migrations/', import.meta.url))).filter(name => name.endsWith('.sql')).sort();
   assert(migrations.length); for (const migration of migrations) await client.unsafe(await readFile(new URL(`../lib/db/migrations/${migration}`, import.meta.url), 'utf8'));
   queries = await import('../lib/db/pos-queries'); database = await import('../lib/db/index');
@@ -249,6 +249,22 @@ test('database enforces positive quantities, complete void metadata, event FK an
   for (const role of ['anon', 'authenticated']) {
     const [exists] = await client`SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=${role}) AS value`;
     if (exists.value) await assert.rejects(client.begin(async tx => { await tx.unsafe(`SET LOCAL ROLE ${role}`); await tx`SELECT * FROM pos_drink_logs`; }));
+  }
+});
+
+test('the registration and event audit logs are server-only: RLS on, no policies, no browser-role access', async () => {
+  const rows = await client`SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('registration_audit_log','event_edit_log') AND relnamespace = 'public'::regnamespace`;
+  assert.equal(rows.length, 2); assert(rows.every(row => row.relrowsecurity));
+  const [policies] = await client`SELECT count(*)::int AS n FROM pg_policies WHERE tablename IN ('registration_audit_log','event_edit_log')`;
+  assert.equal(policies.n, 0);
+  for (const role of ['anon', 'authenticated']) {
+    const [exists] = await client`SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=${role}) AS value`;
+    if (!exists.value) continue;
+    for (const table of ['registration_audit_log', 'event_edit_log']) {
+      const [access] = await client`SELECT has_table_privilege(${role}, ${'public.' + table}, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS value`;
+      assert.equal(access.value, false, `${role} can reach ${table}`);
+      await assert.rejects(client.begin(async tx => { await tx.unsafe(`SET LOCAL ROLE ${role}`); await tx.unsafe(`SELECT * FROM ${table}`); }), /permission denied/);
+    }
   }
 });
 

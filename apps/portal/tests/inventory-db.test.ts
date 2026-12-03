@@ -22,8 +22,8 @@ const admin = { id: 'pos-test-admin', email: 'pos-admin@example.invalid', isAdmi
 const member = { id: 'pos-test-member', email: 'pos-member@example.invalid', isAdmin: false };
 
 before(async () => {
-  await client.unsafe('DROP TABLE IF EXISTS inventory_menu_links; DROP TABLE IF EXISTS inventory_item_packages; DROP TABLE IF EXISTS inventory_items; DROP TABLE IF EXISTS inventory_recipes; DROP TABLE IF EXISTS inventory_equipment; DROP TABLE IF EXISTS pos_drink_logs; DROP TABLE IF EXISTS pos_event_menu_items; DROP TABLE IF EXISTS pos_events; DROP TABLE IF EXISTS users;');
-  await client.unsafe(`CREATE TABLE users (id text PRIMARY KEY, email text UNIQUE); INSERT INTO users VALUES ('pos-test-admin','pos-admin@example.invalid'),('pos-test-member','pos-member@example.invalid');`);
+  await client.unsafe('DROP TABLE IF EXISTS inventory_menu_links; DROP TABLE IF EXISTS inventory_item_packages; DROP TABLE IF EXISTS inventory_items; DROP TABLE IF EXISTS inventory_recipes; DROP TABLE IF EXISTS inventory_equipment; DROP TABLE IF EXISTS pos_drink_logs; DROP TABLE IF EXISTS pos_event_menu_items; DROP TABLE IF EXISTS pos_events; DROP TABLE IF EXISTS registration_audit_log; DROP TABLE IF EXISTS event_edit_log; DROP TABLE IF EXISTS users;');
+  await client.unsafe(`CREATE TABLE users (id text PRIMARY KEY, email text UNIQUE); INSERT INTO users VALUES ('pos-test-admin','pos-admin@example.invalid'),('pos-test-member','pos-member@example.invalid'); CREATE TABLE registration_audit_log (id uuid PRIMARY KEY); CREATE TABLE event_edit_log (id uuid PRIMARY KEY);`);
   const migrations = (await readdir(new URL('../lib/db/migrations/', import.meta.url))).filter(name => name.endsWith('.sql')).sort();
   for (const migration of migrations) await client.unsafe(await readFile(new URL(`../lib/db/migrations/${migration}`, import.meta.url), 'utf8'));
   inventory = await import('../lib/db/inventory-queries'); pos = await import('../lib/db/pos-queries'); database = await import('../lib/db/index');
