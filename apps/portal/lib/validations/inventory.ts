@@ -75,7 +75,8 @@ export const countItemSchema = z.object({
   id: z.uuid(), expectedVersion: z.number().int().positive(), openAmount: amount,
   packages: z.array(z.object({ id: z.uuid(), sealedBags: amount }).strict()).max(20),
 }).strict();
-export const deleteByIdSchema = z.object({ id: z.uuid() }).strict();
+// `expectedVersion` is the version the person was looking at, so a stale page cannot delete a record changed since.
+export const deleteByIdSchema = z.object({ id: z.uuid(), expectedVersion: z.number().int().positive().optional() }).strict();
 
 export const equipmentFieldsSchema = z.object({
   name: name(160).pipe(z.string().min(1, 'Give the equipment a name.')),
@@ -111,7 +112,11 @@ export const menuLinkSchema = z.object({
 export const drinkIngredientsSchema = z.object({
   eventId: z.uuid(), menuItemId: z.uuid(),
   recipeId: z.uuid().nullable(), expectedVersion: z.number().int().positive().optional(),
-  ingredients: z.array(ingredientSchema).min(1, 'Add at least one ingredient, or choose “Don’t track” instead.').max(60),
+  ingredients: z.array(ingredientSchema).min(1, 'Add at least one ingredient, or choose “Don’t track” instead.').max(60)
+    .superRefine((lines, context) => {
+      const empty = lines.find(line => !(line.qty > 0));
+      if (empty) context.addIssue({ code: 'custom', message: `${empty.item || 'A line'} has no amount. Enter how much one drink uses, or remove the line.` });
+    }),
 }).strict();
 
 // The prototype's exchange bundle (docs/data-exchange.md, format "lattelab-data" version 1).
@@ -153,6 +158,14 @@ export const bundleRecipeSchema = z.object({
   ingredients: z.array(ingredientSchema.strip()).min(1, 'A recipe needs at least one ingredient.').max(60),
   steps: z.array(text(1000)).max(60).default([]),
   notes: text(4000).default(''),
+  // A published recipe's unpublished edits, so a backup keeps work in progress. Older bundles and the prototype omit it.
+  draft: z.object({
+    name: text(120).min(1),
+    category: z.enum(recipeCategories).catch('Other'),
+    ingredients: z.array(ingredientSchema.strip()).max(60),
+    steps: z.array(text(1000)).max(60).default([]),
+    notes: text(4000).default(''),
+  }).strip().optional(),
 }).strip();
 // Server actions accept Next's default 1 MB request body, so files are limited below that (in bytes on the client).
 export const IMPORT_MAX_CHARS = 900_000;

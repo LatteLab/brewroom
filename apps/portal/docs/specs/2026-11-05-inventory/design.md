@@ -41,7 +41,7 @@ Rules kept from the prototype:
 - **Names are unique.** Item names are unique regardless of case, and invisible characters (zero-width spaces, soft hyphens) are removed before saving, so "Whole milk" and "whole milk" cannot both exist. Recipe names are unique by the same name key that matches POS drinks, so a drink never matches two recipes by accident. Names with no Latin letters get a stable slug from a hash of the name.
 - **Units are never changed by accident.** Changing an item's unit in its dialog asks first, because nothing is converted. An import whose unit differs from the item's is refused as a whole.
 - **Recipes refer to items by name**, which keeps the exchange format readable. The prototype's known weakness (a rename orphans recipes) is fixed: renaming an item rewrites references in every recipe body in the same transaction.
-- **Import never deletes, and never blanks.** Inventory and equipment match by name, recipes by slug. Only the columns or keys a file actually has are written to an existing record, so a four-column count sheet changes counts and nothing else. In a CSV a blank cell is "not given" too; Sealed bags and Cost per bag must be filled on every purchase-option row of an item or on none. A bundle recipe without a slug matches an existing recipe by name. Re-importing a published recipe keeps its unpublished draft and is not a new version unless the body changed.
+- **Import never deletes, and never blanks.** Inventory and equipment match by name, recipes by slug. Only the columns or keys a file actually has are written to an existing record, so a four-column count sheet changes counts and nothing else. In a CSV a blank cell is "not given" too; Sealed bags and Cost per bag must be filled on every purchase-option row of an item or on none. A bundle recipe without a slug matches an existing recipe by name. A count must cover the whole item: an import that changes an item's counted total but leaves out one of its purchase options with sealed bags, or its open amount, is refused, because the old figures would count as fresh and drop the drinks logged since. Re-importing what is already there changes nothing, keeps every version, and is reported as unchanged. Re-importing a published recipe keeps its unpublished draft and is not a new version unless the body changed.
 
 ## One ingredient, several ways to buy it
 
@@ -89,7 +89,7 @@ For each drink with a published recipe, `drinkCapacity` works out how many more 
 
 When any type is at **20 or fewer** (`DRINKS_LEFT_WARNING`), a large warning names the drink, each limited type and every ingredient at or under 20. It appears:
 
-- on the **kiosk** for that event, refreshing after every logged drink,
+- on the **kiosk** for that event, refreshing after every logged drink. It sits under the Log drink button, not above the drinks, so a warning that appears after a log never pushes the drink cards down mid-tap,
 - in the POS event page's **Inventory** section,
 - on the **Stock** page for every POS event that has not ended.
 
@@ -105,7 +105,9 @@ The Stock table sorts **Out**, then **Low** (at or below par), then **OK**, so w
 
 ## Unsaved edits
 
-Editors that hold typed work ask before it is lost. The recipe editor and a drink's ingredient panel ask before a link leaves the page, before the tab closes, and on Cancel. The item and equipment dialogs ask before Escape, an outside click or the close button discards changes. Editing an item while its stock row has a typed, unsaved count asks first, because the item save would discard the count. A drink's ingredient edit sends the recipe version it started from, so a refresh of the event page while it is open cannot overwrite another admin's change. Saving the drink's menu settings keeps an open ingredient edit.
+Editors that hold typed work ask before it is lost, and number fields show what is typed (an emptied field stays empty until focus leaves). The recipe editor and a drink's ingredient panel ask before a link leaves the page, before the tab closes, and on Cancel. The item and equipment dialogs ask before Escape, an outside click or the close button discards changes. Editing an item while its stock row has a typed, unsaved count asks first, because the item save would discard the count. A drink's ingredient edit sends the recipe version it started from, so a refresh of the event page while it is open cannot overwrite another admin's change. Saving the drink's menu settings keeps an open ingredient edit.
+
+When someone else saved first, the save is refused, the editor reloads the record under the open edit and keeps what was typed, and says so; saving again then replaces that version on purpose. Deletes send the version on screen too, so a stale page cannot delete a record changed since. A recipe line with no amount cannot be published. Saving a count or a plan keeps keyboard focus where it was.
 
 ## Access
 
@@ -113,7 +115,7 @@ Admin only, the same audience as POS, which is itself admin-only. Every query fu
 
 ## Exchange format
 
-Import and export use the prototype's `lattelab-data` version 1 bundle. A prototype inventory row becomes one ingredient with one purchase option, with cost per bag = cost per unit × bag size. The prototype's real `exchange/bundle.json` (40 items, 38 equipment, 22 recipes) imports with no skipped rows and the same quantity and cost per unit for every item. Exports keep the prototype's single-bag fields, using the option to buy next with sealed bags expressed in that size so `bagSize × sealedBags + openBag` is still the total, and add `costPerBag`, `packages`, and `when`/`scale` on ingredients; the format allows new fields without a version bump. Re-import merges purchase options by supplier and bag size and never deletes one. Guidelines are counted and ignored on import.
+Import and export use the prototype's `lattelab-data` version 1 bundle. A prototype inventory row becomes one ingredient with one purchase option, with cost per bag = cost per unit × bag size. The prototype's real `exchange/bundle.json` (40 items, 38 equipment, 22 recipes) imports with no skipped rows and the same quantity and cost per unit for every item. A published recipe's unpublished edits travel in an additive `draft` field on its row and are restored on import, so a backup keeps work in progress. Exports keep the prototype's single-bag fields, using the option to buy next with sealed bags expressed in that size so `bagSize × sealedBags + openBag` is still the total, and add `costPerBag`, `packages`, and `when`/`scale` on ingredients; the format allows new fields without a version bump. Re-import merges purchase options by supplier and bag size and never deletes one. Guidelines are counted and ignored on import.
 
 The inventory CSV now has one row per purchase option (`Item, Category, Unit, Supplier, Bag size, Sealed bags, Open bag, Qty on hand, Par level, Cost per bag, Cost per unit, Preferred, Notes`). Rows sharing an Item form one ingredient. `Qty on hand` is the figure now (the last count minus drinks logged since), on the item's first row only. Prototype sheets with one row per item and `Cost per unit` still import.
 

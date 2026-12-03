@@ -247,7 +247,7 @@ test('bundle import merges by name, supplier/size and slug, keeps the draft/publ
   // Re-import: the same option updates, a new supplier is added to the same ingredient, the mocha stays published.
   const edited = { ...file, inventory: [{ ...file.inventory[0], packages: [{ supplier: 'costco', bagSize: 500, costPerBag: 16, sealedBags: 4 }, { supplier: 'Star', bagSize: 250, costPerBag: 9, sealedBags: 2 }] }], recipes: [{ ...file.recipes[0], status: 'draft', name: `Mocha ${s} v2` }] };
   const second = await inventory.importBundle(admin, edited);
-  assert.deepEqual([second.itemsAdded, second.itemsUpdated, second.recipesAdded, second.recipesUpdated, second.equipmentUpdated], [0, 1, 0, 1, 1]);
+  assert.deepEqual([second.itemsAdded, second.itemsUpdated, second.recipesAdded, second.recipesUpdated, second.equipmentUpdated, second.equipmentUnchanged], [0, 1, 0, 1, 0, 1], 'the cart row is identical, so it is unchanged');
   const cocoa = await stockOf(`Cocoa ${s}`);
   assert.deepEqual(cocoa.packages.map(o => [o.supplier, o.bagSize, o.costPerBag, o.sealedBags]), [['Costco', 500, 16, 4], ['Star', 250, 9, 2]]);
   assert.equal(cocoa.counted, 500 * 4 + 250 * 2 + 20);
@@ -278,9 +278,11 @@ test('an edit records a delivery without losing usage; Save count is what resets
 test('partial imports only touch what the file provides; re-imports keep drafts and versions', async () => {
   const s = suffix();
   await inventory.saveInventoryItem(admin, { name: `Milk ${s}`, category: 'Milk', unit: 'ml', openAmount: 500, par: 2000, notes: 'jugs', packages: [{ supplier: 'Costco', bagSize: 3785, costPerBag: 4.5, sealedBags: 1, preferred: true }] });
-  // A count sheet with four columns changes the count and nothing else.
-  const sheet = csvToInventory(`Item,Supplier,Bag size,Sealed bags\nMilk ${s},Costco,3785,3`);
-  assert.deepEqual(await inventory.importInventoryItems(admin, sheet.items), { added: 0, updated: 1 });
+  // A count must cover the whole item: sealed bags alone would treat the old open amount as freshly counted.
+  await assert.rejects(inventory.importInventoryItems(admin, csvToInventory(`Item,Supplier,Bag size,Sealed bags\nMilk ${s},Costco,3785,3`).items), /leaves out the open amount \(500 ml\)/);
+  // A count sheet with just the count columns changes the count and nothing else.
+  const sheet = csvToInventory(`Item,Supplier,Bag size,Sealed bags,Open bag\nMilk ${s},Costco,3785,3,500`);
+  assert.deepEqual(await inventory.importInventoryItems(admin, sheet.items), { added: 0, updated: 1, unchanged: 0 });
   const milk = await stockOf(`Milk ${s}`);
   assert.deepEqual([milk.unit, milk.category, milk.par, milk.notes, milk.openAmount, milk.packages[0].costPerBag, milk.packages[0].sealedBags, milk.packages[0].preferred], ['ml', 'Milk', 2000, 'jugs', 500, 4.5, 3, true]);
   assert.equal(milk.counted, 3785 * 3 + 500, 'a changed total is a new count');
@@ -498,7 +500,7 @@ test('adversarial review: imports never blank, rescale or overwrite data they we
   // Blank CSV cells leave the field alone; a lower-case name is the same item.
   const sheet = csvToInventory(`Item,Category,Unit,Supplier,Bag size,Sealed bags,Open bag,Par level,Notes\nmilk ${s},,,Supplier,1000,,,,`);
   assert.deepEqual(sheet.errors, []);
-  assert.deepEqual(await inventory.importInventoryItems(admin, sheet.items), { added: 0, updated: 1 }); await unchanged();
+  assert.deepEqual(await inventory.importInventoryItems(admin, sheet.items), { added: 0, updated: 0, unchanged: 1 }, 'nothing given, nothing changed'); await unchanged();
   // A sheet in another unit is refused whole: units are never converted.
   await assert.rejects(inventory.importInventoryItems(admin, csvToInventory(`Item,Unit,Supplier,Bag size,Sealed bags\n${milk.name},g,Supplier,1000,3`).items), /counted in ml here/); await unchanged();
   // Sealed bags without a bag size cannot be placed, so the row is refused rather than reported as an update.
@@ -546,4 +548,61 @@ test('adversarial review: item names are unique regardless of case and invisible
   const line = csv.split('\r\n').find(l => l.startsWith(beans.name))!.split(',');
   assert.equal(Number(line[7]), stock.onHand, 'Qty on hand is counted minus usage, as on the Stock page');
   assert.equal(stock.onHand, stock.counted - 36);
+});
+
+test('adversarial review 2: backups keep drafts, counts are whole, deletes and saves never act on a stale view', async () => {
+  const { s, beans, oat, whole, recipe, event, drink, body } = await setup('recipe');
+  // A published recipe's unpublished edits travel in the bundle and come back after they are lost here.
+  const edited = await inventory.saveRecipeDraft(admin, { id: recipe.id, expectedVersion: recipe.version, body: { ...body, notes: 'half-finished idea' } });
+  const exported = JSON.parse(JSON.stringify(buildBundle([], [], [edited])));
+  assert.equal(exported.recipes[0].status, 'published'); assert.equal(exported.recipes[0].draft.notes, 'half-finished idea');
+  const discarded = await inventory.discardRecipeDraft(admin, { id: recipe.id, expectedVersion: edited.version });
+  const restored = await inventory.importBundle(admin, exported);
+  assert.deepEqual([restored.recipesUpdated, restored.recipesUnchanged], [1, 0]);
+  let current = (await inventory.listRecipes(admin)).find(r => r.id === recipe.id)!;
+  assert.deepEqual([current.draft?.notes, current.published?.notes, current.publishedVersion], ['half-finished idea', '', discarded.publishedVersion], 'draft restored, published body and version untouched');
+  // Re-importing the same backup changes nothing and keeps every version, so open editors see no false conflict.
+  const again = await inventory.importBundle(admin, exported);
+  assert.deepEqual([again.recipesUpdated, again.recipesUnchanged], [0, 1]);
+  assert.equal((await inventory.listRecipes(admin)).find(r => r.id === recipe.id)!.version, current.version);
+
+  // A count that leaves out one purchase option is refused: its old bags would count as fresh and drop logged usage.
+  const second = await stockOf(oat.name);
+  await inventory.saveInventoryItem(admin, { name: second.name, category: second.category, unit: second.unit, openAmount: 0, par: 0, notes: '', expectedVersion: second.version, id: second.id,
+    packages: [...second.packages.map(({ id, supplier, bagSize, costPerBag, sealedBags, preferred }) => ({ id, supplier, bagSize, costPerBag, sealedBags, preferred })), { supplier: 'Jug', bagSize: 1890, costPerBag: 6, sealedBags: 2, preferred: false }] });
+  await log(event.id, drink, 'Oat', 3);
+  const beforeCount = await stockOf(oat.name);
+  assert.equal(beforeCount.usedSinceCount, 600);
+  await assert.rejects(inventory.importInventoryItems(admin, csvToInventory(`Item,Supplier,Bag size,Sealed bags,Open bag\n${oat.name},Supplier,946,1,0`).items), /leaves out 2 sealed × 1,890 ml \(Jug\)/);
+  const prototypeRow = { format: 'lattelab-data', version: 1, inventory: [{ name: oat.name, unit: 'ml', bagSize: 946, sealedBags: 8, openBag: 0, supplier: 'Supplier' }] };
+  await assert.rejects(inventory.importBundle(admin, prototypeRow), /leaves out 2 sealed × 1,890 ml/, 'a prototype row holding the whole count in one size is not added on top of the jugs');
+  assert.deepEqual([(await stockOf(oat.name)).usedSinceCount, (await stockOf(oat.name)).countedAt.getTime()], [600, beforeCount.countedAt.getTime()]);
+  await inventory.importInventoryItems(admin, csvToInventory(`Item,Supplier,Bag size,Sealed bags,Open bag\n${oat.name},Supplier,946,1,0\n${oat.name},Jug,1890,1,`).items);
+  assert.deepEqual([(await stockOf(oat.name)).counted, (await stockOf(oat.name)).usedSinceCount], [946 + 1890, 0], 'a whole count is accepted and restarts usage');
+
+  // Deletes carry the version the person saw: a stale page cannot delete what someone else just changed.
+  const beansNow = await stockOf(beans.name);
+  await assert.rejects(inventory.deleteInventoryItem(admin, { id: beansNow.id, expectedVersion: beansNow.version + 1 }), /changed since you opened it/);
+  const cart = await inventory.saveEquipment(admin, { name: `Cart ${s}`, category: 'Furniture', quantity: 1, status: 'ok', location: '', custodian: '', serial: '', notes: '', lastCheckedAt: '' });
+  const moved = await inventory.saveEquipment(admin, { id: cart.id, expectedVersion: cart.version, name: cart.name, category: 'Furniture', quantity: 1, status: 'ok', location: 'Basement', custodian: '', serial: '', notes: '', lastCheckedAt: '' });
+  await assert.rejects(inventory.deleteEquipment(admin, { id: cart.id, expectedVersion: cart.version }), /changed since you opened it/);
+  assert((await inventory.listEquipment(admin)).some(e => e.id === cart.id), 'the moved cart is still there');
+  await inventory.deleteEquipment(admin, { id: cart.id, expectedVersion: moved.version });
+  assert(!(await inventory.listEquipment(admin)).some(e => e.id === cart.id));
+  current = (await inventory.listRecipes(admin)).find(r => r.id === recipe.id)!;
+  await assert.rejects(inventory.deleteRecipe(admin, { id: recipe.id, expectedVersion: current.version + 1 }), /changed since you opened it/);
+  assert((await inventory.listRecipes(admin)).some(r => r.id === recipe.id));
+
+  // Conflicts are their own error, so the editor keeps the typed edit and a second save is a deliberate replace.
+  const { InventoryConflict } = await import('../lib/inventory');
+  await assert.rejects(inventory.saveRecipeDraft(admin, { id: recipe.id, expectedVersion: current.version + 1, body }), (error: unknown) => error instanceof InventoryConflict);
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: recipe.id, expectedVersion: current.version + 1, ingredients: body.ingredients }), (error: unknown) => error instanceof InventoryConflict);
+
+  // A line with no amount cannot be published: the drink would silently use none of it.
+  await inventory.discardRecipeDraft(admin, { id: recipe.id, expectedVersion: current.version });
+  current = (await inventory.listRecipes(admin)).find(r => r.id === recipe.id)!;
+  const zero = { ...body, ingredients: [...body.ingredients, { item: whole.name, qty: 0, unit: 'ml' as const, note: '', when: 'always' as const, scale: 'fixed' as const }] };
+  const zeroDraft = await inventory.saveRecipeDraft(admin, { id: recipe.id, expectedVersion: current.version, body: zero });
+  await assert.rejects(inventory.publishRecipe(admin, { id: recipe.id, expectedVersion: zeroDraft.version }), new RegExp(`${whole.name} has no amount`));
+  await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: drink.id, recipeId: recipe.id, expectedVersion: zeroDraft.version, ingredients: zero.ingredients }), /has no amount/);
 });

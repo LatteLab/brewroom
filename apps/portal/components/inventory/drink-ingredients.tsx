@@ -25,25 +25,27 @@ export function DrinkIngredients({ eventId, drink, data, inventory }: { eventId:
   // The recipe version the edit started from. The event page refreshes while this is open (other drinks, plans), and
   // sending the latest version instead would quietly overwrite a change someone else made in the meantime.
   const [baseVersion, setBaseVersion] = useState<number | undefined>(undefined);
+  // After a conflict the panel reloads under the open edit, and the next save replaces the version now shown.
+  const [replace, setReplace] = useState(false);
   const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [pending, startTransition] = useTransition();
   const recipe = data.recipe;
   const units = new Map(inventory.items.map(item => [item.name, { unit: item.unit }]));
   const names = inventory.items.map(item => item.name);
-  const run = (work: () => Promise<{ ok: boolean; error?: string }>, done: string) => startTransition(async () => {
+  const run = (work: () => Promise<{ ok: boolean; error?: string; conflict?: boolean }>, done: string) => startTransition(async () => {
     setError(''); setMessage('');
     try {
       const result = await work();
-      if (!result.ok) { setError(result.error ?? 'That did not save.'); return; }
-      setEditing(null); setMessage(done); router.refresh();
+      if (!result.ok) { setError(result.error ?? 'That did not save.'); if (result.conflict) { setReplace(true); router.refresh(); } return; }
+      setEditing(null); setReplace(false); setMessage(done); router.refresh();
     } catch { setError('Could not confirm the change. Refresh and try again.'); }
   });
   // A drink without a published recipe starts from an unpublished one of its name, if the book has it.
   const base = recipe ?? data.draft;
   const dirty = editing !== null && JSON.stringify(editing.ingredients) !== JSON.stringify(base?.ingredients ?? []);
   useLeaveGuard(dirty && !pending, `Leave without saving? Your ingredient edits for ${drink.name} will be lost.`);
-  const start = () => { setBaseVersion(base?.version); setEditing({ name: drink.name, category: 'Other', steps: [], notes: '', ingredients: base ? structuredClone(base.ingredients) : names.length ? [{ item: names[0], qty: 0, unit: units.get(names[0])?.unit ?? '', note: '', when: 'always', scale: 'fixed' }] : [] }); };
+  const start = () => { setBaseVersion(base?.version); setReplace(false); setEditing({ name: drink.name, category: 'Other', steps: [], notes: '', ingredients: base ? structuredClone(base.ingredients) : names.length ? [{ item: names[0], qty: 0, unit: units.get(names[0])?.unit ?? '', note: '', when: 'always', scale: 'fixed' }] : [] }); };
   const edit = (change: (draft: RecipeBody) => void) => setEditing(current => { if (!current) return current; const next = structuredClone(current); change(next); return next; });
-  const save = () => editing && run(() => saveDrinkIngredientsAction({ eventId, menuItemId: drink.id, recipeId: base?.id ?? null, expectedVersion: baseVersion, ingredients: editing.ingredients }),
+  const save = () => editing && run(() => saveDrinkIngredientsAction({ eventId, menuItemId: drink.id, recipeId: base?.id ?? null, expectedVersion: replace ? base?.version : baseVersion, ingredients: editing.ingredients }),
     recipe ? 'Ingredients saved.' : data.draft ? `Published “${data.draft.name}” to the recipe book.` : `Saved to the recipe book as “${drink.name}”.`);
   const pinnedMissing = data.source === 'pinned' && !!data.pinnedRecipeId && !inventory.recipes.some(option => option.id === data.pinnedRecipeId);
 
@@ -57,7 +59,7 @@ export function DrinkIngredients({ eventId, drink, data, inventory }: { eventId:
   return <div className={styles.drinkIngredients}>
     <div className={styles.drinkIngredientsTop}>
       <h4>Ingredients<span className={styles.sub}>Saved on their own, not with Save drink</span></h4>
-      <label>Recipe<select aria-label={`Recipe for ${drink.name}`} value={choiceFor(data)} disabled={pending || !!editing} onChange={e => run(() => saveMenuLinkAction({ eventId, menuItemId: drink.id, recipe: e.target.value }), 'Recipe choice saved.')}>
+      <label>Recipe<select aria-label={`Recipe for ${drink.name}`} value={choiceFor(data)} disabled={!!editing} aria-busy={pending} onChange={e => run(() => saveMenuLinkAction({ eventId, menuItemId: drink.id, recipe: e.target.value }), 'Recipe choice saved.')}>
         <option value="auto">{data.source === 'auto' && recipe ? `${recipe.name} (same name)` : 'Recipe with the same name'}</option>
         {pinnedMissing && <option value={data.pinnedRecipeId!}>{data.pinnedName ?? 'Chosen recipe'} (not published)</option>}
         {inventory.recipes.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}

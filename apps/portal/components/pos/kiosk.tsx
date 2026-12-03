@@ -73,7 +73,6 @@ export function Kiosk({ event, menu, logs, initialSubmissionId, notice }: { init
       <div className={styles.headerEvent}><strong>{event.name}</strong><span>{formatPosDate(event.startsAt)} – {formatPosDate(event.endsAt, true)}</span><Link href={`/admin/pos/${event.id}`}>Event dashboard</Link></div>
     </header>
     <div className={styles.pageHeading}><div><h1>Good drinks. <span>Great company.</span></h1><p>One drink per person. Choose their options, then log it directly.</p></div><Link className={styles.textLink} href="/kiosk">Change event</Link></div>
-    {notice}
     <div className={styles.workspace}>
       <section className={styles.menu}>
         <h2><span>01</span> Pick a drink</h2>
@@ -107,6 +106,9 @@ export function Kiosk({ event, menu, logs, initialSubmissionId, notice }: { init
         {error && <><p role="alert" className={styles.error}>{error}</p>{!frozen && <button type="button" disabled={pending} className={styles.secondary} onClick={refreshMenu}>Refresh menu and review drink</button>}</>}
         {frozen && !pending && <p className={styles.muted}>This drink is held unchanged until its save is confirmed. Retry before starting another entry.</p>}
         <p role="status" className={styles.saved}>{saved}</p>
+        {/* Under the log button, not above the drinks: a warning that appears after a log must not push the drink
+            cards down mid-tap, and here it stays beside them on a wide screen. */}
+        {notice}
       </section>
     </div>
     <RecentLogs logs={logs} />

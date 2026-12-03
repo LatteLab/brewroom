@@ -26,13 +26,14 @@ export function ImportForm({ kind }: { kind: 'bundle' | 'csv' }) {
       if (kind === 'bundle') {
         const r = await importBundleAction({ text });
         if (!r.ok) { setError(r.error); return; }
-        const lines = [`Inventory: ${r.itemsAdded} added, ${r.itemsUpdated} updated`, `Equipment: ${r.equipmentAdded} added, ${r.equipmentUpdated} updated`, `Recipes: ${r.recipesAdded} added, ${r.recipesUpdated} updated`];
+        const same = (n: number) => n ? `, ${n} unchanged` : '';
+        const lines = [`Inventory: ${r.itemsAdded} added, ${r.itemsUpdated} updated${same(r.itemsUnchanged)}`, `Equipment: ${r.equipmentAdded} added, ${r.equipmentUpdated} updated${same(r.equipmentUnchanged)}`, `Recipes: ${r.recipesAdded} added, ${r.recipesUpdated} updated${same(r.recipesUnchanged)}`];
         if (r.guidelinesIgnored) lines.push(`${r.guidelinesIgnored} event guidelines ignored (deadline templates are not part of the portal yet)`);
         setSummary({ title: 'Imported. Nothing was deleted.', lines, skipped: r.skipped });
       } else {
         const r = await importInventoryCsvAction({ text });
         if (!r.ok) { setError(r.error); return; }
-        setSummary({ title: 'Imported. Nothing was deleted.', lines: [`${r.added} added, ${r.updated} updated`], skipped: r.skipped });
+        setSummary({ title: 'Imported. Nothing was deleted.', lines: [`${r.added} added, ${r.updated} updated${r.unchanged ? `, ${r.unchanged} unchanged` : ''}`], skipped: r.skipped });
       }
       setText(''); setFileKey(key => key + 1); router.refresh();
     } catch { setError('Could not confirm the import. Refresh and check the data before retrying.'); }

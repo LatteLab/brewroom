@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from './index';
 import { inventoryEquipment, inventoryItemPackages, inventoryItems, inventoryMenuLinks, inventoryRecipes, posDrinkLogs, posEvents, posMenuItems, type InventoryItem, type InventoryItemPackage, type InventoryRecipe } from './schema';
 import {
-  InventoryError, countedQuantity, drinkCapacities, drinkWarnings, nameKey, readBundle, recipeRefs, resolveDrinkRecipes, slugify, stockMap, usageFromLogs, workingBody,
+  InventoryConflict, InventoryError, countedQuantity, drinkCapacities, fmtQty, drinkWarnings, nameKey, readBundle, recipeRefs, resolveDrinkRecipes, slugify, stockMap, usageFromLogs, workingBody,
   type ImportItem, type LinkRow, type UsageLog,
 } from '../inventory';
 import { assertPosAdmin, type PosActor } from '../pos';
@@ -310,7 +310,7 @@ export async function saveInventoryItem(actor: PosActor, input: unknown) {
     if (!value.expectedVersion) throw new InventoryError('Refresh the inventory before editing.');
     const [current] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, value.id)).for('update');
     if (!current) throw new InventoryError('That item is no longer in the inventory.');
-    if (current.version !== value.expectedVersion) throw new InventoryError('This item changed. Refresh before saving again.');
+    if (current.version !== value.expectedVersion) throw new InventoryConflict('Someone else changed this item since you opened it. Your edits are still here: Save again to replace that version, or Cancel to see it.');
     if (current.name !== value.name) await renameInRecipes(tx, current.name, value.name, actor.id);
     await replacePackages(tx, current.id, value.packages);
     const [item] = await tx.update(inventoryItems).set({ ...itemValues(value), version: current.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(inventoryItems.id, current.id)).returning();
@@ -339,11 +339,14 @@ export async function countInventoryItem(actor: PosActor, input: unknown) {
  * deducting it; the recipes are locked so a concurrent edit cannot add the item back mid-delete.
  */
 export async function deleteInventoryItem(actor: PosActor, input: unknown) {
-  admin(actor); const { id } = deleteByIdSchema.parse(input);
+  admin(actor); const { id, expectedVersion } = deleteByIdSchema.parse(input);
   return db.transaction(async tx => {
-    const [item] = await tx.select({ name: inventoryItems.name }).from(inventoryItems).where(eq(inventoryItems.id, id)).for('update');
+    const [item] = await tx.select({ name: inventoryItems.name, version: inventoryItems.version }).from(inventoryItems).where(eq(inventoryItems.id, id)).for('update');
     if (!item) return id;
-    const recipes = await tx.select().from(inventoryRecipes).for('share');
+    if (expectedVersion && item.version !== expectedVersion) throw new InventoryConflict('This item changed since you opened it. Check it now, then delete again if you still want to.');
+    // A table lock, not row locks: a recipe created or imported meanwhile must not start using the item mid-check.
+    await tx.execute(sql`LOCK TABLE ${inventoryRecipes} IN SHARE MODE`);
+    const recipes = await tx.select().from(inventoryRecipes);
     const users = recipes.filter(recipe => [recipe.published, recipe.draft].some(body => body?.ingredients.some(line => line.item === item.name)))
       .map(recipe => workingBody(recipe).name || recipe.slug).sort((a, b) => a.localeCompare(b));
     if (users.length) throw new InventoryError(`Used by ${users.map(name => `“${name}”`).join(', ')}. Remove it from ${users.length === 1 ? 'that recipe' : 'those recipes'} first.`);
@@ -361,7 +364,8 @@ async function mergeItems(tx: Tx, actor: PosActor, rows: ImportItem[]) {
   // Names match regardless of case, as they are unique regardless of case: "whole milk" in a sheet is "Whole milk".
   const existing = rows.length ? await tx.select().from(inventoryItems).for('update') : [];
   const byName = new Map(existing.map(item => [item.name.toLowerCase(), item]));
-  let added = 0, updated = 0;
+  let added = 0, updated = 0, unchanged = 0;
+  const optionState = (list: InventoryItemPackage[]) => JSON.stringify(list.map(({ id, supplier, bagSize, costPerBag, sealedBags, preferred }) => ({ id, supplier, bagSize, costPerBag, sealedBags, preferred })).sort((a, b) => a.id.localeCompare(b.id)));
   for (const row of rows) {
     const current = byName.get(row.name.toLowerCase()); const has = row.provided;
     // Units are never converted, so a file that counts an item in another unit would silently rescale every recipe.
@@ -386,14 +390,29 @@ async function mergeItems(tx: Tx, actor: PosActor, rows: ImportItem[]) {
       } else await tx.insert(inventoryItemPackages).values({ ...optionValues(option), preferred, itemId: current.id });
     }
     const openAmount = has.openAmount ? row.openAmount : current.openAmount;
-    const after = countedQuantity({ openAmount, packages: await packagesOf(tx, current.id) });
+    const optionsAfter = await packagesOf(tx, current.id);
+    const after = countedQuantity({ openAmount, packages: optionsAfter });
+    // A changed total is a new count and restarts usage from now, so it must cover the whole item. Otherwise the parts
+    // the file leaves out keep their old numbers, which would count as fresh and drop the drinks logged since.
+    if (after !== before) {
+      const named = new Set(has.sealedBags ? row.packages.map(option => packageKey(option.supplier, option.bagSize)) : []);
+      const missing = [
+        ...options.filter(option => option.sealedBags > 0 && !named.has(packageKey(option.supplier, option.bagSize)))
+          .map(option => `${fmtQty(option.sealedBags)} sealed × ${fmtQty(option.bagSize)} ${current.unit}${option.supplier ? ` (${option.supplier})` : ''}`),
+        ...(!has.openAmount && current.openAmount > 0 ? [`the open amount (${fmtQty(current.openAmount)} ${current.unit})`] : []),
+      ];
+      if (missing.length) throw new InventoryError(`The file counts “${current.name}” but leaves out ${missing.join(' and ')}. A count must cover the whole item. Add the missing rows or cells, or leave its counts blank. Nothing was imported.`);
+    }
+    const fields = { ...(has.category ? { category: row.category } : {}), ...(has.par ? { par: row.par } : {}), ...(has.notes ? { notes: row.notes } : {}), openAmount };
+    // Re-importing the same sheet changes nothing, so it keeps the version (no false conflicts for anyone editing) and
+    // is reported as unchanged rather than updated.
+    if (optionState(optionsAfter) === optionState(options) && Object.entries(fields).every(([key, value]) => current[key as keyof typeof fields] === value)) { unchanged++; continue; }
     await tx.update(inventoryItems).set({
-      ...(has.category ? { category: row.category } : {}), ...(has.unit ? { unit: row.unit } : {}), ...(has.par ? { par: row.par } : {}), ...(has.notes ? { notes: row.notes } : {}),
-      openAmount, version: current.version + 1, updatedAt: new Date(), updatedBy: actor.id, ...(after !== before ? { countedAt: countedNow } : {}),
+      ...fields, version: current.version + 1, updatedAt: new Date(), updatedBy: actor.id, ...(after !== before ? { countedAt: countedNow } : {}),
     }).where(eq(inventoryItems.id, current.id));
     updated++;
   }
-  return { added, updated };
+  return { added, updated, unchanged };
 }
 export async function importInventoryItems(actor: PosActor, rows: ImportItem[]) {
   admin(actor);
@@ -410,13 +429,15 @@ export async function saveEquipment(actor: PosActor, input: unknown) {
     if (!expectedVersion) throw new InventoryError('Refresh the equipment register before editing.');
     const [item] = await db.update(inventoryEquipment).set({ ...fields, version: expectedVersion + 1, updatedAt: new Date(), updatedBy: actor.id })
       .where(and(eq(inventoryEquipment.id, id), eq(inventoryEquipment.version, expectedVersion))).returning();
-    if (!item) throw new InventoryError('This equipment changed. Refresh before saving again.');
+    if (!item) throw new InventoryConflict('Someone else changed this equipment since you opened it. Your edits are still here: Save again to replace that version, or Cancel to see it.');
     return item;
   })(), {}, 'Other equipment already has that name.');
 }
 export async function deleteEquipment(actor: PosActor, input: unknown) {
-  admin(actor); const { id } = deleteByIdSchema.parse(input);
-  await db.delete(inventoryEquipment).where(eq(inventoryEquipment.id, id));
+  admin(actor); const { id, expectedVersion } = deleteByIdSchema.parse(input);
+  const deleted = await db.delete(inventoryEquipment).where(and(eq(inventoryEquipment.id, id), expectedVersion ? eq(inventoryEquipment.version, expectedVersion) : undefined)).returning({ id: inventoryEquipment.id });
+  if (!deleted.length && expectedVersion && (await db.select({ id: inventoryEquipment.id }).from(inventoryEquipment).where(eq(inventoryEquipment.id, id))).length)
+    throw new InventoryConflict('This equipment changed since you opened it. Check it now, then delete again if you still want to.');
   return id;
 }
 
@@ -454,7 +475,7 @@ async function transition(actor: PosActor, input: unknown, change: (recipe: Inve
   return db.transaction(async tx => {
     const [recipe] = await tx.select().from(inventoryRecipes).where(eq(inventoryRecipes.id, value.id)).for('update');
     if (!recipe) throw new InventoryError('That recipe is no longer in the book.');
-    if (recipe.version !== value.expectedVersion) throw new InventoryError('This recipe changed. Refresh before continuing.');
+    if (recipe.version !== value.expectedVersion) throw new InventoryConflict('Someone else changed this recipe since you opened it. Your edits are still here: try again to replace that version, or Cancel to see it.');
     const [updated] = await tx.update(inventoryRecipes).set({ ...(await change(recipe, tx)), version: recipe.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(inventoryRecipes.id, recipe.id)).returning();
     return updated;
   });
@@ -473,6 +494,8 @@ export async function publishRecipe(actor: PosActor, input: unknown) {
     const body = recipeBodySchema.parse(workingBody(recipe));
     if (!body.name.trim()) throw new InventoryError('Give the recipe a name before publishing.');
     if (!body.ingredients.length) throw new InventoryError('Add at least one ingredient before publishing.');
+    const empty = body.ingredients.find(line => !(line.qty > 0));
+    if (empty) throw new InventoryError(`${empty.item || 'A line'} has no amount. Enter how much one drink uses, or remove the line.`);
     return { published: body, draft: null, publishedVersion: recipe.publishedVersion + 1, publishedAt: new Date(), publishedBy: actor.id };
   });
 }
@@ -493,8 +516,10 @@ export async function unpublishRecipe(actor: PosActor, input: unknown) {
   });
 }
 export async function deleteRecipe(actor: PosActor, input: unknown) {
-  admin(actor); const { id } = deleteByIdSchema.parse(input);
-  await db.delete(inventoryRecipes).where(eq(inventoryRecipes.id, id));
+  admin(actor); const { id, expectedVersion } = deleteByIdSchema.parse(input);
+  const deleted = await db.delete(inventoryRecipes).where(and(eq(inventoryRecipes.id, id), expectedVersion ? eq(inventoryRecipes.version, expectedVersion) : undefined)).returning({ id: inventoryRecipes.id });
+  if (!deleted.length && expectedVersion && (await db.select({ id: inventoryRecipes.id }).from(inventoryRecipes).where(eq(inventoryRecipes.id, id))).length)
+    throw new InventoryConflict('This recipe changed since you opened it. Check it now, then delete again if you still want to.');
   return id;
 }
 
@@ -547,7 +572,7 @@ export async function saveDrinkIngredients(actor: PosActor, input: unknown) {
     if (value.recipeId) {
       const [recipe] = await tx.select().from(inventoryRecipes).where(eq(inventoryRecipes.id, value.recipeId)).for('update');
       if (!recipe) throw new InventoryError('That recipe is no longer in the book. Refresh and try again.');
-      if (recipe.version !== value.expectedVersion) throw new InventoryError('This recipe changed. Refresh before saving again.');
+      if (recipe.version !== value.expectedVersion) throw new InventoryConflict('Someone else changed this recipe since you started. Your edits are still here: Save again to replace that version, or Cancel to see it.');
       if (!recipe.published) {
         // A never-published recipe of the drink's own name is published with these ingredients, keeping its method and notes.
         const { source } = resolveDrinkRecipes([drink], await linkRows(tx, [drink.id]), recipeRefs(await tx.select().from(inventoryRecipes)));
@@ -583,17 +608,19 @@ export async function importBundle(actor: PosActor, parsed: unknown) {
   const result = await unique(db.transaction(async tx => {
     const items = await mergeItems(tx, actor, read.inventory);
 
-    let equipmentAdded = 0, equipmentUpdated = 0;
+    let equipmentAdded = 0, equipmentUpdated = 0, equipmentUnchanged = 0;
     const currentEquipment = new Map((await tx.select().from(inventoryEquipment).for('update')).map(row => [row.name, row]));
     for (const { provided, ...row } of read.equipment) {
       const current = currentEquipment.get(row.name);
       // Only keys present in the file are written, so a short row does not blank out location or custodian.
       const changes = Object.fromEntries(Object.entries(row).filter(([key]) => provided.has(key as keyof typeof row)));
-      if (current) { await tx.update(inventoryEquipment).set({ ...changes, version: current.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(inventoryEquipment.id, current.id)); equipmentUpdated++; }
+      if (current && Object.entries(changes).every(([key, value]) => JSON.stringify(current[key as keyof typeof current]) === JSON.stringify(value))) equipmentUnchanged++;
+      else if (current) { await tx.update(inventoryEquipment).set({ ...changes, version: current.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(inventoryEquipment.id, current.id)); equipmentUpdated++; }
       else { await tx.insert(inventoryEquipment).values({ ...row, updatedBy: actor.id }); equipmentAdded++; }
     }
 
-    let recipesAdded = 0, recipesUpdated = 0;
+    let recipesAdded = 0, recipesUpdated = 0, recipesUnchanged = 0;
+    const sameBody = (stored: RecipeBody | null | undefined, given: RecipeBody) => !!stored && JSON.stringify(recipeBodySchema.parse(stored)) === JSON.stringify(recipeBodySchema.parse(given));
     const allRecipes = await tx.select().from(inventoryRecipes).for('update');
     const currentRecipes = new Map(allRecipes.map(row => [row.slug, row]));
     const recipesByName = new Map<string, InventoryRecipe | null>();
@@ -606,16 +633,18 @@ export async function importBundle(actor: PosActor, parsed: unknown) {
       // trip. Unpublished edits already here are kept, and re-importing the same published body is not a new version.
       // jsonb reorders keys, so both sides go through the schema for a stable key order before comparing.
       const unchanged = !!current?.published && JSON.stringify(recipeBodySchema.parse(current.published)) === JSON.stringify(recipeBodySchema.parse(row.body));
+      // A published row that carries its unpublished edits restores them into the draft slot.
       const slots = row.status === 'draft' ? { draft: row.body }
-        : unchanged ? {}
-        : { published: row.body, publishedVersion: (current?.publishedVersion ?? 0) + 1, publishedAt: new Date(), publishedBy: actor.id };
+        : { ...(unchanged ? {} : { published: row.body, publishedVersion: (current?.publishedVersion ?? 0) + 1, publishedAt: new Date(), publishedBy: actor.id }), ...(row.draft ? { draft: row.draft } : {}) };
+      const nothingNew = row.status === 'draft' ? sameBody(current?.draft, row.body) : unchanged && (!row.draft || sameBody(current?.draft, row.draft));
+      if (current && nothingNew) { recipesUnchanged++; continue; }
       if (current) { await tx.update(inventoryRecipes).set({ ...slots, version: current.version + 1, updatedAt: new Date(), updatedBy: actor.id }).where(eq(inventoryRecipes.id, current.id)); recipesUpdated++; }
       else {
         const [created] = await tx.insert(inventoryRecipes).values({ slug: row.slugGiven ? row.slug : await freeSlug(tx, row.body.name), ...slots, updatedBy: actor.id }).returning();
         currentRecipes.set(created.slug, created); recipesAdded++;
       }
     }
-    return { itemsAdded: items.added, itemsUpdated: items.updated, equipmentAdded, equipmentUpdated, recipesAdded, recipesUpdated };
+    return { itemsAdded: items.added, itemsUpdated: items.updated, itemsUnchanged: items.unchanged, equipmentAdded, equipmentUpdated, equipmentUnchanged, recipesAdded, recipesUpdated, recipesUnchanged };
   }), itemUniqueMessages, 'A record changed name during the import. Try again.');
   return { ...result, skipped: read.skipped, guidelinesIgnored: read.guidelines };
 }

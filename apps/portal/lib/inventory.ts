@@ -12,6 +12,8 @@ import {
 
 /** An inventory rule a person can fix. It is a POS error, so POS pages and actions report it the same way. */
 export class InventoryError extends PosError {}
+/** Someone else saved the record first. The client keeps the typed edits and reloads, so Save again is a deliberate replace. */
+export class InventoryConflict extends InventoryError {}
 
 export const conditionLabels: Record<Ingredient['when'], string> = {
   always: 'Every drink', hot: 'Hot only', iced: 'Iced only', whole: 'Whole milk only', oat: 'Oat milk only',
@@ -455,7 +457,7 @@ export function csvToInventory(text: string) {
 
 // ---------------------------------------------------------------- bundle
 
-export type BundleRecipe = { slug: string; slugGiven: boolean; status: 'published' | 'draft'; body: RecipeBody };
+export type BundleRecipe = { slug: string; slugGiven: boolean; status: 'published' | 'draft'; body: RecipeBody; draft?: RecipeBody };
 /**
  * One JSON file holding inventory, equipment and recipes. Each inventory row keeps the prototype's single-bag shape,
  * using the option to buy next, with sealed bags expressed in that size so bagSize × sealedBags + openBag is still the
@@ -475,10 +477,12 @@ export function buildBundle(items: ItemFields[], equipment: EquipmentFields[], r
       };
     }),
     equipment: equipment.map(item => ({ name: item.name, category: item.category, quantity: item.quantity, status: item.status, location: item.location, custodian: item.custodian, serial: item.serial, notes: item.notes, lastCheckedAt: item.lastCheckedAt })),
-    // A recipe with unpublished edits exports its published body: the bundle carries what is actually served.
+    // A recipe with unpublished edits exports its published body, which is what is served, and carries the edits in an
+    // additive `draft` field so a backup does not lose work in progress.
     recipes: recipes.map(recipe => {
       const body = recipe.published ?? recipe.draft ?? emptyBody();
-      return { slug: recipe.slug, name: body.name, category: body.category, status: recipe.published ? 'published' : 'draft', ingredients: body.ingredients.map(i => ({ ...i })), steps: [...body.steps], notes: body.notes };
+      const row = { slug: recipe.slug, name: body.name, category: body.category, status: recipe.published ? 'published' : 'draft', ingredients: body.ingredients.map(i => ({ ...i })), steps: [...body.steps], notes: body.notes };
+      return recipe.published && recipe.draft ? { ...row, draft: { name: recipe.draft.name, category: recipe.draft.category, ingredients: recipe.draft.ingredients.map(i => ({ ...i })), steps: [...recipe.draft.steps], notes: recipe.draft.notes } } : row;
     }),
     guidelines: [],
   };
@@ -530,6 +534,7 @@ export function readBundle(parsed: unknown) {
     .map(({ data: row, keys }) => ({ ...row, provided: new Set([...keys].filter(key => key in row)) as Set<keyof EquipmentFields> }));
   // A row without a slug is matched by name on import (`slugGiven`), never by a slug guessed from its name.
   const recipes: BundleRecipe[] = take(value.recipes, 'recipe', bundleRecipeSchema, row => row.slug ? `slug:${slugify(row.slug)}` : `name:${nameKey(row.name) || row.name}`)
-    .map(({ data: row }) => ({ slug: row.slug ? slugify(row.slug) : slugify(row.name), slugGiven: !!row.slug, status: row.status, body: { name: row.name, category: row.category, ingredients: row.ingredients, steps: row.steps, notes: row.notes } }));
+    .map(({ data: row }) => ({ slug: row.slug ? slugify(row.slug) : slugify(row.name), slugGiven: !!row.slug, status: row.status, body: { name: row.name, category: row.category, ingredients: row.ingredients, steps: row.steps, notes: row.notes },
+      ...(row.status === 'published' && row.draft ? { draft: row.draft } : {}) }));
   return { ok: true as const, inventory, equipment, recipes, skipped, guidelines: value.guidelines?.length ?? 0 };
 }

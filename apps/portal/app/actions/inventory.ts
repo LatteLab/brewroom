@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { csvToInventory } from '@/lib/inventory';
+import { InventoryConflict, csvToInventory } from '@/lib/inventory';
 import { PosError } from '@/lib/pos';
 import { requirePosActor } from '@/lib/pos-access';
 import {
@@ -13,6 +13,7 @@ import { importBundleSchema, importCsvSchema } from '@/lib/validations/inventory
 
 function failure(error: unknown) {
   if (error instanceof z.ZodError) return { ok: false as const, error: error.issues.map(issue => issue.message).join(' ') };
+  if (error instanceof InventoryConflict) return { ok: false as const, error: error.message, conflict: true as const };
   // Inventory errors are POS errors: both are messages a person can act on.
   if (error instanceof PosError) return { ok: false as const, error: error.message };
   console.error('Inventory operation failed', error);

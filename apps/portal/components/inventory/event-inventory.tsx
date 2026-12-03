@@ -43,7 +43,7 @@ export function EventInventory({ view }: { view: View }) {
         <td data-label="Recipe">{recipeText(drink)}</td>
         <td data-label="Can make now"><CapacitySummary capacity={drink.archivedAt ? null : drink.capacity} stacked /></td>
         <td data-label="Logged" className={styles.r}><strong>{drink.logged}</strong></td>
-        <td data-label="Planned" className={styles.r}>{drink.archivedAt ? '—' : <PlannedServings key={`${drink.id}-${drink.plannedServings}`} eventId={event.id} drink={drink} />}</td>
+        <td data-label="Planned" className={styles.r}>{drink.archivedAt ? '—' : <PlannedServings key={drink.id} eventId={event.id} drink={drink} />}</td>
       </tr>)}</tbody>
     </table></div> : <p className={posStyles.empty}>Add drinks to the menu below to see what stock can make.</p>}
 

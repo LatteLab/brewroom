@@ -15,10 +15,11 @@ import { RecipeStatePill } from './pills';
 import { useLeaveGuard } from './use-leave-guard';
 import posStyles from '../pos/pos.module.css';
 import styles from './inventory.module.css';
+import { NumberInput } from './number-input';
 
 type Stock = { name: string; unit: string; onHand: number; costPerUnit: number };
 type Linked = { menuItemId: string; eventId: string; eventName: string; startsAt: Date; drinkName: string };
-type Result = { ok: true; recipe?: InventoryRecipe } | { ok: false; error: string };
+type Result = { ok: true; recipe?: InventoryRecipe } | { ok: false; error: string; conflict?: boolean };
 
 export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: InventoryRecipe; stock: Stock[]; linked: Linked[]; startEditing: boolean }) {
   const router = useRouter();
@@ -43,7 +44,8 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
     setError(''); setMessage('');
     try {
       const result = await work();
-      if (!result.ok) { setError(result.error); return; }
+      // After a conflict the card reloads under the open edit, and the next save replaces the version now shown.
+      if (!result.ok) { setError(result.error); if (result.conflict) { setBaseVersion(null); router.refresh(); } return; }
       setMessage(done); setEditing(null); setBaseVersion(null);
       if (next) router.push(next); else { router.replace(`/admin/inventory/recipes/${recipe.id}`, { scroll: false }); router.refresh(); }
     } catch { setError('Could not confirm the change. Refresh and try again.'); router.refresh(); }
@@ -55,6 +57,8 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
     const candidate = editing ?? workingBody(recipe);
     if (!candidate.name.trim()) { setError('Give the recipe a name before publishing.'); return; }
     if (!candidate.ingredients.length) { setError('Add at least one ingredient before publishing.'); return; }
+    const empty = candidate.ingredients.find(line => !(line.qty > 0));
+    if (empty) { setError(`${empty.item || 'A line'} has no amount. Enter how much one drink uses, or remove the line.`); return; }
     run(async () => {
       let version = expected.expectedVersion;
       if (editing) {
@@ -88,7 +92,7 @@ export function RecipeEditor({ recipe, stock, linked, startEditing }: { recipe: 
             {state === 'changed' && <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { if (window.confirm(`Throw away the unpublished edits and go back to version ${recipe.publishedVersion}?`)) run(() => discardRecipeDraftAction(expected), 'Edits discarded.'); }}>Discard edits</button>}
             {state !== 'published' && <button type="button" className={posStyles.primary} disabled={pending} onClick={publish}>{state === 'unpublished' ? 'Publish to book' : 'Publish changes'}</button>}
             {state === 'published' && <button type="button" className={posStyles.secondary} disabled={pending} onClick={() => { if (window.confirm(`Take “${body.name}” out of the book? It stays here as a draft, but linked POS drinks stop counting stock until it is published again.`)) run(() => unpublishRecipeAction(expected), 'Removed from the book.'); }}>Remove from book</button>}
-            <button type="button" className={posStyles.danger} disabled={pending} onClick={() => { if (window.confirm(`Delete “${body.name}” for good? Linked POS drinks will be unlinked. This cannot be undone.`)) run(() => deleteRecipeAction({ id: recipe.id }), 'Recipe deleted.', '/admin/inventory/recipes'); }}>Delete</button>
+            <button type="button" className={posStyles.danger} disabled={pending} onClick={() => { if (window.confirm(`Delete “${body.name}” for good? POS drinks that chose it go back to the recipe with their own name, if there is one. This cannot be undone.`)) run(() => deleteRecipeAction({ id: recipe.id, expectedVersion: baseVersion ?? recipe.version }), 'Recipe deleted.', '/admin/inventory/recipes'); }}>Delete</button>
           </>}
         </div>
       </div>
@@ -154,7 +158,7 @@ export function IngredientEditor({ body, names, stock, edit }: { body: RecipeBod
             {!known && <option value={ingredient.item}>{ingredient.item || 'Pick an item'} (not in inventory)</option>}
             {names.map(name => <option key={name}>{name}</option>)}
           </select></td>
-          <td data-label="Per serving" className={styles.r}><span className={styles.qty}><input type="number" min={0} step="any" inputMode="decimal" aria-label={`Amount per serving of ${ingredient.item}`} value={ingredient.qty} onChange={e => edit(d => { d.ingredients[index].qty = e.target.valueAsNumber || 0; })} /> {known?.unit ?? ingredient.unit}</span></td>
+          <td data-label="Per serving" className={styles.r}><span className={styles.qty}><NumberInput min={0} step="any" inputMode="decimal" aria-label={`Amount per serving of ${ingredient.item}`} value={ingredient.qty} onValue={value => edit(d => { d.ingredients[index].qty = value; })} /> {known?.unit ?? ingredient.unit}</span></td>
           <td data-label="Used for"><select aria-label={`When ${ingredient.item} is used`} value={ingredient.when} onChange={e => edit(d => { d.ingredients[index].when = e.target.value as typeof ingredient.when; })}>{ingredientConditions.map(c => <option key={c} value={c}>{conditionLabels[c]}</option>)}</select></td>
           <td data-label="Amount"><select aria-label={`How ${ingredient.item} scales`} value={ingredient.scale} onChange={e => edit(d => { d.ingredients[index].scale = e.target.value as typeof ingredient.scale; })}>{ingredientScales.map(s => <option key={s} value={s}>{scaleLabels[s]}</option>)}</select></td>
           <td data-label="Note"><input maxLength={200} aria-label={`Note for ${ingredient.item}`} value={ingredient.note} placeholder="optional" onChange={e => edit(d => { d.ingredients[index].note = e.target.value; })} /></td>
