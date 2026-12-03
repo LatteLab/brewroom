@@ -67,6 +67,8 @@
   .stack td[data-label=""] { justify-content:flex-end; }
   .stack td[data-label=""] .iconButton { display:inline-flex; gap:6px; padding:0 14px; font-size:13px; }
   .stack .removeText { display:inline; }
+  .stack td > select, .stack td > input:not([type=checkbox]), .stack td > .qty { flex:0 0 70%; width:70%; min-width:0; }
+  .stack td > .qty input { flex:1 1 auto; width:0; min-width:0; }
   .stack td:first-child { display:block; text-align:left; font-weight:600; }
   .stack td:first-child::before { content:none; }
   .stack td:first-child select { width:100%; max-width:100%; }
@@ -115,6 +117,8 @@
   .stack td[data-label=""] { justify-content:flex-end; }
   .stack td[data-label=""] .iconButton { display:inline-flex; gap:6px; padding:0 14px; font-size:13px; }
   .stack .removeText { display:inline; }
+  .stack td > select, .stack td > input:not([type=checkbox]), .stack td > .qty { flex:0 0 70%; width:70%; min-width:0; }
+  .stack td > .qty input { flex:1 1 auto; width:0; min-width:0; }
   .stack td:first-child { display:block; text-align:left; font-weight:600; }
   .stack td:first-child::before { content:none; }
   .stack td:first-child select { width:100%; max-width:100%; }

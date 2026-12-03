@@ -67,7 +67,7 @@ export function StockTable({ items }: { items: StockRow[] }) {
     </div>
     {!shown.length ? <p className={posStyles.empty}>{items.length ? 'No items match those filters.' : 'No items yet. Add one, or import the prototype’s data file under Import / export.'}</p> :
       <div className={styles.tableWrap}><table className={`${styles.table} ${styles.stack}`}>
-        <thead><tr><th>Item</th><th>Count (sealed bags, open)</th><th className={styles.r}>On hand</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Item</th><th>Count</th><th className={styles.r}>On hand</th><th>Status</th><th></th></tr></thead>
         <tbody>{shown.map(item => <CountRow key={`${item.id}-${item.version}`} item={item} />)}</tbody>
       </table></div>}
   </>;

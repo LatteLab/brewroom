@@ -42,11 +42,11 @@ export function ItemDialog({ item }: { item?: Item }) {
     <DialogContent className={`${posStyles.deleteDialog} sm:max-w-3xl`} showCloseButton={!pending}>
       <DialogHeader>
         <DialogTitle>{item ? 'Edit item' : 'Add item'}</DialogTitle>
-        <DialogDescription>One item per ingredient that recipes use. If you buy it in more than one size or from more than one supplier, add each as a purchase option rather than a separate item.{item ? ' Counts here are the last count: add a delivery to them, and drinks logged since still come off. For a fresh count, use Save count in the stock table. Renaming updates every recipe that uses this item.' : ''}</DialogDescription>
+        <DialogDescription>One item per ingredient. Buy it in several sizes or from several suppliers? Add each as a purchase option.{item ? ' Got a delivery? Add its bags to Sealed bags here. For a fresh stock count, use Save count in the stock table.' : ''}</DialogDescription>
       </DialogHeader>
       <form onSubmit={e => { e.preventDefault(); run(() => saveInventoryItemAction(item ? { ...fields, id: item.id, expectedVersion: item.version } : fields)); }}>
         <div className={styles.dialogGrid}>
-          <label>Item name<input required maxLength={160} value={fields.name} placeholder="Whole milk" onChange={e => set('name', e.target.value)} /></label>
+          <label>Item name<input required maxLength={160} value={fields.name} placeholder="Whole milk" onChange={e => set('name', e.target.value)} />{item && <span className={styles.sub}>Renaming updates every recipe that uses it.</span>}</label>
           <label>Category<select value={fields.category} onChange={e => set('category', e.target.value as ItemFields['category'])}>{itemCategories.map(c => <option key={c}>{c}</option>)}</select></label>
           <label>Unit used in recipes<select value={fields.unit} onChange={e => set('unit', e.target.value as ItemFields['unit'])}>{units.map(u => <option key={u}>{u}</option>)}</select></label>
           <label>Par level, {fields.unit} (reorder at)<input type="number" inputMode="decimal" min={0} step="any" required value={fields.par} onChange={e => set('par', e.target.valueAsNumber || 0)} /></label>
