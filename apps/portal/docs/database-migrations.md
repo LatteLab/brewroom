@@ -59,8 +59,14 @@ Verified the same day with the runbook's read-only checks. Before applying, ever
 
 ## Audit-log RLS migration
 
-Prepared on December 3, 2026, after Supabase's Security Advisor reported RLS off on two production tables. **Not yet applied.** Apply it with the guarded [apply.sql](specs/2026-12-03-audit-log-rls/production/apply.sql) from the [production runbook](specs/2026-12-03-audit-log-rls/production/README.md), then record the history version and verification here.
+Applied to the production `latte-lab` project on December 3, 2026, through the SQL editor, with the guarded [apply.sql](specs/2026-12-03-audit-log-rls/production/apply.sql) from the [production runbook](specs/2026-12-03-audit-log-rls/production/README.md). Supabase's Security Advisor had reported RLS off on both tables.
 
 | Committed SQL file | Migration name | Production history version | Effect |
 | --- | --- | --- | --- |
-| [20261203220702_audit_log_rls.sql](../lib/db/migrations/20261203220702_audit_log_rls.sql) | `audit_log_rls` | Not applied | Turns on RLS for `registration_audit_log` and `event_edit_log` and revokes `anon` and `authenticated`; changes no row |
+| [20261203220702_audit_log_rls.sql](../lib/db/migrations/20261203220702_audit_log_rls.sql) | `audit_log_rls` | `20261203221320` | Turns on RLS for `registration_audit_log` and `event_edit_log` and revokes `anon` and `authenticated`; changes no row |
+
+Verified the same day with the runbook's checks:
+- **Before applying:** every pre-check condition held.
+- **After applying:** `verify.sql` showed both tables with RLS on, access only for `postgres` and `service_role`, 0 policies and 0 browser-role grants. The row counts and checksums of all 28 tables matched the pre-check exactly.
+- **With the public key:** both tables returned `401` (42501) for reads and inserts, and neither appears in GraphQL.
+- **In Portal:** a guest's registration timeline and an event's four-entry edit history loaded normally.

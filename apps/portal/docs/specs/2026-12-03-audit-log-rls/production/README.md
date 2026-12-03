@@ -2,7 +2,7 @@
 
 These scripts put [20261203220702_audit_log_rls.sql](../../../../lib/db/migrations/20261203220702_audit_log_rls.sql) on the production `latte-lab` Supabase project. They follow [database-migrations.md](../../../database-migrations.md). [design.md](../design.md) explains why the change is needed.
 
-The migration turns on RLS for `registration_audit_log` and `event_edit_log` and removes the browser roles' grants. It changes no row.
+The migration turns on RLS for `registration_audit_log` and `event_edit_log` and removes the browser roles' grants. It changes no row. They were applied on December 3, 2026; the [release record](../../../database-migrations.md#audit-log-rls-migration) has the version and verification.
 
 ## Before you start
 
