@@ -46,3 +46,7 @@ Applied to the production `latte-lab` project on October 29, 2026. Migration his
 | [20261029225111_pos_removed_log_kerbs.sql](../lib/db/migrations/20261029225111_pos_removed_log_kerbs.sql) | `pos_removed_log_kerbs` | `20261029225542` | Clears kerbs on existing voided logs, preserving valid orders and analytics totals |
 
 The MCP tool assigned history versions different from the committed filename timestamps. The target also has migrations predating these files. Do not blindly run `supabase db push`, repair history, or replay these files against an existing shared database. Reconcile the baseline and history explicitly before introducing automated migration deployment.
+
+## Pending: inventory migration
+
+[20261105120000_inventory.sql](../lib/db/migrations/20261105120000_inventory.sql) (`inventory`) is not applied to production yet. The [production runbook](specs/2026-11-05-inventory/production/README.md) has the guarded apply, read-only checks, and reviewed rollback, rehearsed on a production-like copy. Apply it before merging the code that reads it, then replace this section with a record row like those above.
