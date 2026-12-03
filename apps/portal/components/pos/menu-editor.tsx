@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { removePosMenuItemAction, reorderPosMenuAction, savePosMenuItemAction } from '@/app/actions/pos';
 import { defaultMenuOptions, iceLevels, milks, syrups, temperatures, type MenuOptions } from '@/lib/validations/pos';
 import type { PosMenuItem } from '@/lib/db/schema';
+import type { MenuRecipes } from '@/lib/db/inventory-queries';
+import { DrinkIngredients } from '../inventory/drink-ingredients';
 import { ConfigurationControls } from './configuration-controls';
 import styles from './pos.module.css';
 
@@ -20,10 +22,14 @@ function normalizeDefaults(options: MenuOptions): MenuOptions {
   const ice = options.defaults.temperature === 'Iced' && options.iceLevels.includes(options.defaults.ice) ? options.defaults.ice : options.iceLevels[0] ?? 'Full';
   return { ...options, defaults: temperature === 'Hot' ? { temperature, milk, syrup } : { temperature, milk, syrup, ice } };
 }
-function MenuItemForm({ eventId, item }: { eventId: string; item?: PosMenuItem }) {
+// Inventory is optional: without it (or if it failed to load) the menu editor works exactly as before.
+function MenuItemForm({ eventId, item, inventory }: { eventId: string; item?: PosMenuItem; inventory?: MenuRecipes }) {
   const router = useRouter(); const [name, setName] = useState(item?.name ?? ''); const [available, setAvailable] = useState(item?.available ?? true);
   const [options, setOptions] = useState<MenuOptions>(item?.options ?? structuredClone(defaultMenuOptions));
   const [pending, startTransition] = useTransition(); const [message, setMessage] = useState(''); const [error, setError] = useState('');
+  // A saved version resets the fields in place rather than remounting, so the drink's open ingredient edit survives.
+  const [seenVersion, setSeenVersion] = useState(item?.version);
+  if (item && item.version !== seenVersion) { setSeenVersion(item.version); setName(item.name); setAvailable(item.available); setOptions(item.options); }
   return <details className={styles.menuEdit} open={!item}><summary>{item?.name ?? 'Add a drink'} <span>{item ? item.available ? 'Available' : 'Unavailable' : '+'}</span></summary><form className={styles.form} onSubmit={e => { e.preventDefault(); setError(''); setMessage(''); startTransition(async () => { const result = await savePosMenuItemAction({ eventId, ...(item ? { id: item.id, expectedVersion: item.version } : {}), name, options, available }); if (!result.ok) { setError(result.error); return; } setMessage('Menu saved.'); if (!item) setName(''); router.refresh(); }); }}>
     <label>Drink name<input required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
     <label className={styles.checkbox}><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />Available to order</label>
@@ -46,19 +52,19 @@ function MenuItemForm({ eventId, item }: { eventId: string; item?: PosMenuItem }
         });
       }}>Remove drink</button>}
     </div>
-  </form></details>;
+  </form>{item && inventory?.drinks[item.id] && <DrinkIngredients eventId={eventId} drink={item} data={inventory.drinks[item.id]} inventory={inventory} />}</details>;
 }
-function SortableDrink({ eventId, item, pending, move, save }: { eventId: string; item: PosMenuItem; pending: boolean; move: (direction: -1 | 1) => void; save: () => void }) {
+function SortableDrink({ eventId, item, inventory, pending, move, save }: { eventId: string; item: PosMenuItem; inventory?: MenuRecipes; pending: boolean; move: (direction: -1 | 1) => void; save: () => void }) {
   const controls = useDragControls();
   return <Reorder.Item value={item} className={styles.sortableDrink} dragListener={false} dragControls={controls} onDragEnd={save}>
     <button type="button" className={styles.dragHandle} aria-disabled={pending} aria-label={`Reorder ${item.name}`} aria-describedby="menu-reorder-help" onPointerDown={event => { if (!pending) controls.start(event); }} onKeyDown={event => {
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       event.preventDefault(); move(event.key === 'ArrowUp' ? -1 : 1);
     }}><GripVertical size={18} aria-hidden="true" /></button>
-    <MenuItemForm key={item.version} eventId={eventId} item={item} />
+    <MenuItemForm eventId={eventId} item={item} inventory={inventory} />
   </Reorder.Item>;
 }
-export function MenuEditor({ eventId, menu }: { eventId: string; menu: PosMenuItem[] }) {
+export function MenuEditor({ eventId, menu, inventory }: { eventId: string; menu: PosMenuItem[]; inventory?: MenuRecipes }) {
   const router = useRouter();
   const [items, setItems] = useState(menu);
   const [previousMenu, setPreviousMenu] = useState(menu);
@@ -87,7 +93,7 @@ export function MenuEditor({ eventId, menu }: { eventId: string; menu: PosMenuIt
     {items.length === 0 && <p className={styles.empty}>This menu is empty. Add a drink below to start taking orders.</p>}
     <p className={styles.muted}>Remove a drink to take it off this event’s menu and kiosk. Past orders and analytics are kept.</p>
     <p id="menu-reorder-help" className={styles.muted}>Drag a drink’s handle to change its kiosk position. With a handle focused, use the up and down arrow keys. Order saves automatically.</p>
-    <Reorder.Group axis="y" values={items} onReorder={setItems} className={styles.menuOrder} aria-label="Drinks in kiosk order">{items.map(item => <SortableDrink key={item.id} eventId={eventId} item={item} pending={pending} move={direction => move(item.id, direction)} save={() => save()} />)}</Reorder.Group>
+    <Reorder.Group axis="y" values={items} onReorder={setItems} className={styles.menuOrder} aria-label="Drinks in kiosk order">{items.map(item => <SortableDrink key={item.id} eventId={eventId} item={item} inventory={inventory} pending={pending} move={direction => move(item.id, direction)} save={() => save()} />)}</Reorder.Group>
     <p role="status" className={styles.muted}>{pending ? 'Saving menu order…' : message}</p>{error && <p role="alert" className={styles.error}>{error}</p>}
     <MenuItemForm eventId={eventId} />
   </section>;

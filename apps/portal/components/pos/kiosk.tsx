@@ -12,7 +12,7 @@ import { ConfigurationControls } from './configuration-controls';
 import { RecentLogs } from './recent-logs';
 import styles from './pos.module.css';
 
-export function Kiosk({ event, menu, logs, initialSubmissionId }: { initialSubmissionId: string; event: PosEvent; menu: PosMenuItem[]; logs: PosDrinkLog[] }) {
+export function Kiosk({ event, menu, logs, initialSubmissionId, notice }: { initialSubmissionId: string; event: PosEvent; menu: PosMenuItem[]; logs: PosDrinkLog[]; notice?: React.ReactNode }) {
   const router = useRouter();
   const [currentMenu, setCurrentMenu] = useState(menu);
   const available = currentMenu.filter(item => item.available);
@@ -106,6 +106,9 @@ export function Kiosk({ event, menu, logs, initialSubmissionId }: { initialSubmi
         {error && <><p role="alert" className={styles.error}>{error}</p>{!frozen && <button type="button" disabled={pending} className={styles.secondary} onClick={refreshMenu}>Refresh menu and review drink</button>}</>}
         {frozen && !pending && <p className={styles.muted}>This drink is held unchanged until its save is confirmed. Retry before starting another entry.</p>}
         <p role="status" className={styles.saved}>{saved}</p>
+        {/* Under the log button, not above the drinks: a warning that appears after a log must not push the drink
+            cards down mid-tap, and here it stays beside them on a wide screen. */}
+        {notice}
       </section>
     </div>
     <RecentLogs logs={logs} />
