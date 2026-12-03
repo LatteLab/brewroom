@@ -343,3 +343,5 @@ The single-sheet hinge supersedes the mobile slide and fade. Adjacent turns and 
 ## Site and sender artwork · December 2, 2026
 
 The website and course use the original beaver-and-cup mark. The shared social card centers the wordmark and description. The square icon at `/apple-touch-icon.png` gives the mark room inside a circular sender avatar, and `/favicon.ico` supplies browser-sized versions. Mail providers can cache or select a sender image separately.
+
+The main navigation links to the course at `/6S190` through the outlined **IAP: 6.S190** button next to **Join**. The mobile menu stacks the two buttons.

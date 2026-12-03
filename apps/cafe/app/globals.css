@@ -1051,7 +1051,9 @@ h1 em::after {
   .navigation > a[aria-current="page"] {
     font-weight: 600;
   }
-  .navigation .button {
+  .navigation .nav-actions {
+    flex-direction: column;
+    gap: 4px;
     margin-top: 12px;
   }
   .home-hero {
@@ -1476,7 +1478,11 @@ h1 em::after {
 @media (max-width: 760px) { .join-member-seal { width: 280px; max-width: 90%; } }
 
 /* Compact navigation action, distinct from the larger form buttons. */
-.navigation .nav-join {
+.nav-actions {
+  display: flex;
+  gap: 11px;
+}
+.nav-actions .button {
   border-radius: 7px;
   min-height: 38px;
   padding: 8px 16px;
@@ -1484,8 +1490,13 @@ h1 em::after {
   font-size: 13px;
   font-weight: 500;
 }
-.navigation .nav-join span[aria-hidden] { font-size: 16px; }
-.navigation .nav-join:hover { transform: none; box-shadow: none; background: #284936; }
+.nav-actions .button span[aria-hidden] { font-size: 16px; }
+.nav-actions .nav-course {
+  border-color: #718579;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums proportional-nums;
+}
+.nav-actions .button:hover { transform: none; box-shadow: none; }
 .join-socials { flex-wrap: wrap; }
 
 .join-content .join-heading { font-size: clamp(2rem, 3.5vw, 3rem); line-height: 1.15; margin: 0 0 32px; text-wrap: balance; }
