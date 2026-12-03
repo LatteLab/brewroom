@@ -386,3 +386,96 @@ test('a drink whose name matches only an unpublished recipe publishes that recip
   const second = await pos.savePosMenuItem(admin, { eventId: event.id, name: `Plain ${s}`, options: defaultMenuOptions, available: true });
   await assert.rejects(inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: second.id, recipeId: other.id, expectedVersion: other.version, ingredients: [{ item: beans.name, qty: 1, unit: 'g', note: '', when: 'always', scale: 'fixed' }] }), /not in the book/);
 });
+
+test('randomized: stock always equals an independent model across orders, voids, corrections, counts, deliveries and recipe edits', async () => {
+  // A seeded run, so a failure reproduces: set INVENTORY_STRESS_SEED to replay it, INVENTORY_STRESS_STEPS to lengthen it.
+  const seed = Number(process.env.INVENTORY_STRESS_SEED ?? 20261202); const steps = Number(process.env.INVENTORY_STRESS_STEPS ?? 250);
+  let state = seed >>> 0;
+  const random = () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const pick = <T,>(values: readonly T[]) => values[Math.floor(random() * values.length)];
+
+  const s = suffix();
+  const spec = { beans: ['g', 1000], whole: ['ml', 3785], oat: ['ml', 946], syrup: ['ml', 750], ice: ['g', 2270], hotCup: ['each', 50], coldCup: ['each', 50] } as const;
+  type Key = keyof typeof spec;
+  const keys = Object.keys(spec) as Key[];
+  const names = Object.fromEntries(keys.map(key => [key, `${key} ${s}`])) as Record<Key, string>;
+  for (const key of keys) await inventory.saveInventoryItem(admin, ingredient(names[key], spec[key][0], spec[key][1], 20, 10));
+  let syrupPerDrink = 20;
+  const lines = (syrupQty: number) => [
+    { item: names.beans, qty: 18, unit: 'g', note: '', when: 'always', scale: 'fixed' },
+    { item: names.whole, qty: 200, unit: 'ml', note: '', when: 'whole', scale: 'fixed' },
+    { item: names.oat, qty: 200, unit: 'ml', note: '', when: 'oat', scale: 'fixed' },
+    { item: names.syrup, qty: syrupQty, unit: 'ml', note: '', when: 'always', scale: 'syrup' },
+    { item: names.ice, qty: 150, unit: 'g', note: '', when: 'iced', scale: 'ice' },
+    { item: names.hotCup, qty: 1, unit: 'each', note: '', when: 'hot', scale: 'fixed' },
+    { item: names.coldCup, qty: 1, unit: 'each', note: '', when: 'iced', scale: 'fixed' },
+  ] as RecipeBody['ingredients'];
+  const event = await pos.createPosEvent(admin, { name: `Stress ${s}`, startsAt: '2026-10-01T10:00', endsAt: '2026-10-01T15:00' });
+  const tracked = await pos.savePosMenuItem(admin, { eventId: event.id, name: `Stress latte ${s}`, options: defaultMenuOptions, available: true });
+  const ignored = await pos.savePosMenuItem(admin, { eventId: event.id, name: `Untracked ${s}`, options: defaultMenuOptions, available: true });
+  await inventory.saveMenuLink(admin, { eventId: event.id, menuItemId: ignored.id, recipe: 'none' });
+  // The tracked drink's recipe is created from the menu, the way a volunteer would.
+  await inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: tracked.id, recipeId: null, ingredients: lines(syrupPerDrink) });
+
+  // The model: every item's baseline and count time, and every order with its choices. Usage is recomputed from the
+  // current recipe on each check, because stock always uses the recipe as published now.
+  type Config = { temperature: 'Hot'; milk: 'Whole' | 'Oat'; syrup: 50 | 75 | 100 } | { temperature: 'Iced'; milk: 'Whole' | 'Oat'; syrup: 50 | 75 | 100; ice: 'None' | 'Light' | 'Full' };
+  type Order = { id: string; at: number; drink: 'tracked' | 'ignored'; config: Config; quantity: number; valid: boolean };
+  let clock = 0;
+  const baseline = Object.fromEntries(keys.map(key => [key, spec[key][1] * 20])) as Record<Key, number>;
+  const countedAt = Object.fromEntries(keys.map(key => [key, clock])) as Record<Key, number>;
+  const orders: Order[] = [];
+  const perDrink = (key: Key, c: Config) => {
+    const iceFactor = c.temperature === 'Hot' ? 0 : { None: 0, Light: 0.5, Full: 1 }[c.ice];
+    return { beans: 18, whole: c.milk === 'Whole' ? 200 : 0, oat: c.milk === 'Oat' ? 200 : 0, syrup: syrupPerDrink * c.syrup / 100,
+      ice: c.temperature === 'Iced' ? 150 * iceFactor : 0, hotCup: c.temperature === 'Hot' ? 1 : 0, coldCup: c.temperature === 'Iced' ? 1 : 0 }[key];
+  };
+  const expectedUsed = (key: Key) => orders.filter(o => o.valid && o.drink === 'tracked' && o.at > countedAt[key]).reduce((sum, o) => sum + o.quantity * perDrink(key, o.config), 0);
+  const randomConfig = (): Config => pick(['Hot', 'Iced'] as const) === 'Hot'
+    ? { temperature: 'Hot', milk: pick(['Whole', 'Oat'] as const), syrup: pick([50, 75, 100] as const) }
+    : { temperature: 'Iced', milk: pick(['Whole', 'Oat'] as const), syrup: pick([50, 75, 100] as const), ice: pick(['None', 'Light', 'Full'] as const) };
+
+  const tally: Record<string, number> = {};
+  for (let step = 0; step < steps; step++) {
+    const roll = random(); const valid = orders.filter(o => o.valid);
+    let action: string;
+    if (roll < 0.42 || !valid.length) {
+      action = 'order'; const drink = random() < 0.85 ? 'tracked' : 'ignored'; const config = randomConfig(); const quantity = 1 + Math.floor(random() * 3);
+      const [row] = await pos.logPosDrinks(admin, { eventId: event.id, submissionId: randomUUID(), outsideWindowConfirmed: true, lines: [{ menuItemId: drink === 'tracked' ? tracked.id : ignored.id, menuVersion: 1, configuration: config, quantity }] });
+      orders.push({ id: row.id, at: ++clock, drink, config, quantity, valid: true });
+    } else if (roll < 0.54) {
+      action = 'void'; const order = pick(valid);
+      await pos.voidPosDrinkLog(admin, { logId: order.id, reason: 'Stress void' }); order.valid = false;
+    } else if (roll < 0.68) {
+      action = 'correct'; const order = pick(valid); const config = randomConfig(); const quantity = 1 + Math.floor(random() * 3);
+      const row = await pos.correctPosDrinkLog(admin, { logId: order.id, mutationId: randomUUID(), configuration: config, quantity, reason: 'Stress correction' });
+      order.valid = false;
+      orders.push({ id: row.id, at: order.at, drink: order.drink, config, quantity, valid: true }); // keeps the original order time
+    } else if (roll < 0.8) {
+      action = 'count'; const key = pick(keys); const sealed = Math.floor(random() * 25); const open = Math.floor(random() * spec[key][1]);
+      await countAs(names[key], sealed, open);
+      baseline[key] = sealed * spec[key][1] + open; countedAt[key] = ++clock;
+    } else if (roll < 0.92) {
+      action = 'delivery'; const key = pick(keys); const bags = 1 + Math.floor(random() * 4);
+      const item = await stockOf(names[key]);
+      await inventory.saveInventoryItem(admin, { id: item.id, expectedVersion: item.version, name: item.name, category: item.category, unit: item.unit, openAmount: item.openAmount, par: item.par, notes: item.notes,
+        packages: item.packages.map(({ id, supplier, bagSize, costPerBag, sealedBags, preferred }) => ({ id, supplier, bagSize, costPerBag, sealedBags: sealedBags + bags, preferred })) });
+      baseline[key] += bags * spec[key][1]; // an edit adds stock and never moves the count time
+    } else {
+      action = 'recipe'; syrupPerDrink = syrupPerDrink === 20 ? 25 : 20;
+      const current = (await inventory.getMenuRecipes(admin, event.id)).drinks[tracked.id].recipe!;
+      await inventory.saveDrinkIngredients(admin, { eventId: event.id, menuItemId: tracked.id, recipeId: current.id, expectedVersion: current.version, ingredients: lines(syrupPerDrink) });
+    }
+    tally[action] = (tally[action] ?? 0) + 1;
+    const stock = (await inventory.getInventoryStock(admin)).items;
+    for (const key of keys) {
+      const item = stock.find(row => row.name === names[key])!;
+      const used = expectedUsed(key);
+      assert.ok(Math.abs(item.usedSinceCount - used) < 1e-6 && Math.abs(item.onHand - (baseline[key] - used)) < 1e-6,
+        `seed ${seed}, step ${step} (${action}), ${key}: app says ${item.onHand} on hand / ${item.usedSinceCount} used; model says ${baseline[key] - used} / ${used}`);
+    }
+  }
+  // Every kind of operation happened, and the untracked drink was ordered but never counted.
+  for (const action of ['order', 'void', 'correct', 'count', 'delivery', 'recipe']) assert.ok((tally[action] ?? 0) > 0, `no ${action} in ${steps} steps`);
+  assert.ok(orders.some(o => o.drink === 'ignored' && o.valid));
+});
