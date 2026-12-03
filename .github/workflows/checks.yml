@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [cafe, portal]
+        app: [cafe, portal, course]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -32,9 +32,9 @@ jobs:
       - run: pnpm --filter @lattelab/${{ matrix.app }} typecheck
       - if: matrix.app == 'cafe'
         run: pnpm test
-      - name: Build Cafe
-        if: matrix.app == 'cafe'
-        run: pnpm --filter @lattelab/cafe build
+      - name: Build public app
+        if: matrix.app != 'portal'
+        run: pnpm --filter @lattelab/${{ matrix.app }} build
       - name: Build portal with non-production placeholders
         if: matrix.app == 'portal'
         run: pnpm --filter @lattelab/portal build

@@ -1,6 +1,6 @@
 # Separate Vercel deployments
 
-Cafe and Portal use separate Vercel projects connected to `LatteLab/brewroom`. Cafe uses `apps/cafe`; the Brewroom project serves Portal from `apps/portal`. Keep secrets and service configuration scoped to the app and environment that use them.
+Cafe, Portal and Course use separate Vercel projects connected to `LatteLab/brewroom`. Cafe uses `apps/cafe`; the Brewroom project serves Portal from `apps/portal`. Keep secrets and service configuration scoped to the app and environment that use them.
 
 ## Automatic deployments
 
@@ -10,7 +10,9 @@ Push application changes to `LatteLab/brewroom`. The standalone `LatteLab/cafe` 
 - Other branches create preview deployments. They do not replace the production site.
 - Cafe deploys from `apps/cafe` to `lattelab.org`. The Vercel project named `brewroom` deploys Portal from `apps/portal` to `app.lattelab.org`.
 
-One push can trigger both projects. Vercel can skip unaffected projects according to their monorepo and ignored-build settings. On November 10, 2026, both projects automatically deployed Brewroom commit `2f56a82` successfully. No manual Vercel deployment was needed.
+Cafe routes `/6S190` and its descendants to the stable `lattelab-course.vercel.app` deployment from `apps/course`. Lowercase bookmarks redirect to the uppercase path. See the [course deployment guide](../apps/course/DEPLOYMENT.md) for settings, route checks and rollback.
+
+One push can trigger multiple projects. Vercel can skip unaffected projects according to their monorepo and ignored-build settings. On November 10, 2026, both projects automatically deployed Brewroom commit `2f56a82` successfully. No manual Vercel deployment was needed.
 
 GitHub's workspace checks and Vercel's builds run separately. A successful Git push confirms that GitHub received the commit. To confirm a release, check that the relevant Vercel deployment has the same commit SHA, is `READY`, and has its production domain assigned.
 

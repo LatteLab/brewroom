@@ -6,6 +6,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "dev:course": "pnpm --filter @lattelab/course dev",
     "dev:cafe": "pnpm --filter @lattelab/cafe dev",
     "dev:portal": "pnpm --filter @lattelab/portal dev",
     "build": "pnpm -r build",

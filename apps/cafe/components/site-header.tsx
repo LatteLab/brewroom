@@ -47,14 +47,23 @@ export function SiteHeader() {
             {item.label}
           </Link>
         ))}
-        <Link
-          href="/join"
-          className="button button-small nav-join"
-          aria-current={pathname === "/join" ? "page" : undefined}
-          onClick={() => setOpen(false)}
-        >
-          Join <span aria-hidden="true">↗</span>
-        </Link>
+        <div className="nav-actions">
+          <Link
+            href="/join"
+            className="button button-small"
+            aria-current={pathname === "/join" ? "page" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            Join <span aria-hidden="true">↗</span>
+          </Link>
+          <a
+            href="/6S190"
+            className="button button-small button-outline nav-course"
+            aria-label="IAP: 6.S190 — Engineering the Senses"
+          >
+            IAP: 6.S190
+          </a>
+        </div>
       </nav>
     </header>
   );
