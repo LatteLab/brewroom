@@ -56,3 +56,17 @@ Applied to the production `latte-lab` project on December 3, 2026, through the S
 | [20261105120000_inventory.sql](../lib/db/migrations/20261105120000_inventory.sql) | `inventory` | `20261203065822` | Adds the five `inventory_` tables with RLS on, no policies and no browser-role grants; changes no existing table |
 
 Verified the same day with the runbook's read-only checks. Before applying, every pre-check condition held. After applying, `verify.sql` showed five inventory tables with RLS, 0 policies, 0 browser-role grants and 8 foreign keys, and the row counts and checksums of all 23 existing tables matched the pre-check exactly. This records the database change; the Inventory pages reach production only when their code is merged.
+
+## Audit-log RLS migration
+
+Applied to the production `latte-lab` project on December 3, 2026, through the SQL editor, with the guarded [apply.sql](specs/2026-12-03-audit-log-rls/production/apply.sql) from the [production runbook](specs/2026-12-03-audit-log-rls/production/README.md). Supabase's Security Advisor had reported RLS off on both tables.
+
+| Committed SQL file | Migration name | Production history version | Effect |
+| --- | --- | --- | --- |
+| [20261203220702_audit_log_rls.sql](../lib/db/migrations/20261203220702_audit_log_rls.sql) | `audit_log_rls` | `20261203221320` | Turns on RLS for `registration_audit_log` and `event_edit_log` and revokes `anon` and `authenticated`; changes no row |
+
+Verified the same day with the runbook's checks:
+- **Before applying:** every pre-check condition held.
+- **After applying:** `verify.sql` showed both tables with RLS on, access only for `postgres` and `service_role`, 0 policies and 0 browser-role grants. The row counts and checksums of all 28 tables matched the pre-check exactly.
+- **With the public key:** both tables returned `401` (42501) for reads and inserts, and neither appears in GraphQL.
+- **In Portal:** a guest's registration timeline and an event's four-entry edit history loaded normally.

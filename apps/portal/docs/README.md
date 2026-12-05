@@ -28,9 +28,10 @@ This layout is the repository convention. It works with poteto mode, which separ
 | Feature | Design | Implementation plan |
 | --- | --- | --- |
 | Admin-only POS and drink analytics | [Current design](specs/2026-10-29-drink-analytics/design.md) | [Delivery and verification history](specs/2026-10-29-drink-analytics/implementation-plan.md) |
-| Inventory tab synchronized with POS, implemented locally | [Design](specs/2026-11-05-inventory/design.md) | [Implementation plan](specs/2026-11-05-inventory/implementation-plan.md) |
+| Inventory tab synchronized with POS | [Design](specs/2026-11-05-inventory/design.md) | [Implementation plan](specs/2026-11-05-inventory/implementation-plan.md) |
+| Audit logs closed to browser roles | [Design](specs/2026-12-03-audit-log-rls/design.md) | [Production runbook](specs/2026-12-03-audit-log-rls/production/README.md) |
 
-POS logging, overview analytics, menu archiving, and removed-log kerb cleanup are merged into `main`. The three database migrations were applied on October 29, 2026. The admin-only access follow-up removes the earlier non-admin cashier allowlist. A merged commit or applied migration does not establish that the newest production UI was verified.
+POS logging, overview analytics, menu archiving, and removed-log kerb cleanup are merged into `main`. The three database migrations were applied on October 29, 2026. The admin-only access follow-up removes the earlier non-admin cashier allowlist. Inventory was merged and deployed on December 3, 2026, after its migration was applied the same day. A merged commit or applied migration does not establish that the newest production UI was verified.
 
 ## Historical specs
 
