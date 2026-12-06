@@ -67,8 +67,8 @@ export default async function Home() {
           <div>
             <p className="kicker">Course overview</p>
             <h2>
-              What shapes
-              <br /> a cup of coffee?
+              What Shapes
+              <br /> a Cup of Coffee?
             </h2>
           </div>
           <div className="prose">
@@ -79,31 +79,10 @@ export default async function Home() {
             </Link>
           </div>
         </section>
-      </div>
-      {course.announcements.length > 0 && <section className="wrap section">
-        <h2>Announcements</h2>
-        {[...course.announcements].sort((a, b) => b.date.localeCompare(a.date)).map((item, index) =>
-          <article key={index}><time dateTime={item.date}>{item.date}</time><h3>{item.title}</h3><p>{item.body}</p></article>)}
-      </section>}
-      <section id="schedule" className="schedule section">
-        <div className="wrap">
-          <div className="section-top">
-            <div>
-              <p className="kicker">January 2027</p>
-              <h2 id="schedule-heading">Class schedule</h2>
-            </div>
-            <p className="schedule-note" id="schedule-note">
-              Topics and speakers are tentative.
-            </p>
-          </div>
-          <WeeklySchedule weeks={course.weeks} />
-        </div>
-      </section>
-      <div className="wrap">
         <section className="section team">
           <div>
             <p className="kicker">Course information</p>
-            <h2>Teaching team</h2>
+            <h2>Teaching Team</h2>
             <p>{course.officeHours}</p>
           </div>
           <div>
@@ -117,7 +96,15 @@ export default async function Home() {
                     alt=""
                   />
                   <div>
-                    <h3>{person.name}</h3>
+                    <h3>
+                      {person.website ? (
+                        <a href={person.website} rel="noopener">
+                          {person.name}
+                        </a>
+                      ) : (
+                        person.name
+                      )}
+                    </h3>
                     <a href={`mailto:${person.email}`}>{person.email}</a>
                   </div>
                 </div>
@@ -132,26 +119,58 @@ export default async function Home() {
               />
               <div>
                 <h3>
-                  Jas Brooks <small>Faculty sponsor</small>
+                  <a href="https://jasbrooks.net" rel="noopener">
+                    Jas Brooks
+                  </a>{" "}
+                  <small>Faculty sponsor</small>
                 </h3>
                 <a href="mailto:jasb@mit.edu">jasb@mit.edu</a>
               </div>
             </div>
           </div>
         </section>
+      </div>
+      {course.announcements.length > 0 && <section className="wrap section">
+        <h2>Announcements</h2>
+        {[...course.announcements].sort((a, b) => b.date.localeCompare(a.date)).map((item, index) =>
+          <article key={index}><time dateTime={item.date}>{item.date}</time><h3>{item.title}</h3><p>{item.body}</p></article>)}
+      </section>}
+      <section id="schedule" className="schedule section">
+        <div className="wrap">
+          <div className="section-top">
+            <div>
+              <p className="kicker">January 2027</p>
+              <h2 id="schedule-heading">Class Schedule</h2>
+            </div>
+            <p className="schedule-note" id="schedule-note">
+              Topics and speakers are tentative.
+            </p>
+          </div>
+          <WeeklySchedule weeks={course.weeks} />
+        </div>
+      </section>
+      <div className="wrap">
         <section className="section policies">
-          <h2>Course policies</h2>
+          <h2>Course Policies</h2>
           <div>
             <details>
-              <summary>Grading &amp; participation</summary>
+              <summary>Grading &amp; Participation</summary>
               <p>{course.grading}</p>
             </details>
             <details>
               <summary>Working with AI</summary>
-              <p>{course.ai}</p>
+              <ul className="policy-list">
+                {course.ai
+                  .split("\n")
+                  .map((line) => line.replace(/^\s*[-•]\s*/, "").trim())
+                  .filter(Boolean)
+                  .map((line, index) => (
+                    <li key={index}>{line}</li>
+                  ))}
+              </ul>
             </details>
             <details>
-              <summary>Logistics &amp; accessibility</summary>
+              <summary>Logistics &amp; Accessibility</summary>
               <p>{course.logistics}</p>
             </details>
           </div>

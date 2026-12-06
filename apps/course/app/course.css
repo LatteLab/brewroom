@@ -332,8 +332,8 @@ dd {
 }
 .week {
   display: grid;
-  grid-template-columns: 0.86fr 1.5fr;
-  gap: 7%;
+  grid-template-columns: 0.6fr 1.5fr;
+  gap: 5%;
   border-top: 1px solid #bbc3b4;
   padding: 17px 0;
 }
@@ -379,31 +379,90 @@ dd {
   color: #465445;
   font-size: 15px;
 }
-.meeting-speakers,
-.meeting-resources {
+.halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 13px;
+  border: 1px solid #c9cfbf;
+  border-radius: 6px;
+  background: var(--paper);
+}
+.half {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px 13px;
+}
+.half + .half {
+  border-inline-start: 1px dashed #bbc3b4;
+}
+.halves.single {
+  grid-template-columns: 1fr;
+}
+.half-kicker {
+  font: 600 10px/1.5 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rust);
+}
+.half-session + .half-session {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.half h5 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.half-speaker {
   font-size: 13px;
   color: var(--green);
 }
-.meeting-speakers,
-.meeting-resources:not(:empty) {
-  margin-top: 7px;
+.half-tba,
+.half-pending {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--soft);
 }
-.meeting-resources {
+.half-links,
+.half-readings {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 2px 10px;
+  align-items: baseline;
+  font-size: 13px;
 }
-.session-topic {
-  flex-basis: 100%;
-  border-inline-start: 2px solid #a8b5a2;
-  padding-inline-start: 9px;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 650;
+.half-links a,
+.half-readings a {
+  color: var(--green);
+}
+.half-readings {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.half-readings ul {
+  display: contents;
+  list-style: none;
+}
+.half-label {
+  font: 600 10px/1.65 var(--mono);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.meeting-milestones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 12px;
 }
 .session-milestone {
-  flex-basis: 100%;
+  font-size: 13px;
   font-weight: 600;
+  color: var(--green);
 }
 .milestone-label {
   display: inline-block;
@@ -415,9 +474,6 @@ dd {
   font: 600 10px/1.65 var(--mono);
   letter-spacing: .045em;
   text-transform: uppercase;
-}
-.meeting-resources:empty {
-  display: none;
 }
 .person h3 {
   font-size: 16px;
@@ -458,8 +514,24 @@ dd {
   padding-top: 17px;
   margin-top: 24px;
 }
-.policies {
+.team {
   border-top: 1px solid var(--line);
+}
+.person h3 a {
+  color: inherit;
+  font-size: inherit;
+  text-decoration-color: #a8b5a2;
+  text-underline-offset: 3px;
+}
+.person h3 a:hover {
+  color: var(--green);
+}
+.policy-list {
+  margin: 9px 0 0;
+  padding-inline-start: 20px;
+}
+.policy-list li + li {
+  margin-top: 8px;
 }
 .policies h2 {
   margin-top: 0;
@@ -730,6 +802,13 @@ footer p {
   }
   .meeting {
     grid-template-columns: 56px 1fr;
+  }
+  .halves {
+    grid-template-columns: 1fr;
+  }
+  .half + .half {
+    border-inline-start: 0;
+    border-top: 1px dashed #bbc3b4;
   }
   .schedule-note {
     margin-top: 10px;
