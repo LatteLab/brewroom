@@ -14,9 +14,9 @@ export default async function Projects() {
         Engineering the Senses <span>/</span> IAP 2027
       </p>
       <h1>
-        Course projects
+        Course Projects
       </h1>
-      {member && <h2>Project brief</h2>}
+      {member && <h2>Project Brief</h2>}
       <p className="lede">{brief}</p>
       <Link prefetch={false} className="feature" href={sampleProject}>
         <CourseImage
@@ -28,9 +28,9 @@ export default async function Projects() {
         <div>
           <p className="kicker">Sample project</p>
           <h2>
-            The color
+            The Color
             <br />
-            of a cup
+            of a Cup
           </h2>
           <p>
             Could the color around a cup change how sweet the same coffee

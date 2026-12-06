@@ -1,4 +1,5 @@
 import type { CourseContent } from "../../lib/course-content";
+import { sessionHalf } from "../../components/weekly-schedule";
 
 type Weeks = CourseContent["weeks"];
 type Session = Weeks[number]["meetings"][number]["sessions"][number];
@@ -29,13 +30,30 @@ export function Field({
 
 function SessionFields({
   session,
+  half,
   update,
 }: {
   session: Session;
+  half: 1 | 2;
   update: Mutate<Session>;
 }) {
   return (
     <div className="desk-fields">
+      <label>
+        Slot in the meeting
+        <select
+          value={half}
+          onChange={(event) => {
+            const value = Number(event.target.value) === 1 ? 1 : 2;
+            update((s) => {
+              s.half = value;
+            });
+          }}
+        >
+          <option value={1}>Part 1</option>
+          <option value={2}>Part 2</option>
+        </select>
+      </label>
       <Field
         label="Topic"
         value={session.topic}
@@ -59,7 +77,7 @@ function SessionFields({
           {session[kind]?.map((item, i) => (
             <div className="desk-row" key={i}>
               <Field
-                label={`${kind} label`}
+                label={kind === "slides" ? "Slides label" : "Material label"}
                 value={item.label}
                 onChange={(value) =>
                   update((s) => {
@@ -69,7 +87,7 @@ function SessionFields({
                 }
               />
               <Field
-                label={`${kind} URL`}
+                label={kind === "slides" ? "Slides URL" : "Material URL"}
                 value={item.href}
                 onChange={(value) =>
                   update((s) => {
@@ -98,7 +116,7 @@ function SessionFields({
               })
             }
           >
-            {kind === "slides" ? "Add slides" : "Add reading"}
+            {kind === "slides" ? "Add slides" : "Add material"}
           </button>
         </div>
       ))}
@@ -177,9 +195,15 @@ export function ScheduleEditor({
                 ))}
                 {meeting.sessions.map((session, s) => (
                   <details key={s}>
-                    <summary>{session.topic || "New session"}</summary>
+                    <summary>
+                      {sessionHalf(meeting, s) === 1
+                        ? "Part 1"
+                        : "Part 2"}{" "}
+                      · {session.topic || "New session"}
+                    </summary>
                     <SessionFields
                       session={session}
+                      half={sessionHalf(meeting, s)}
                       update={(change) =>
                         update((list) =>
                           change(list[w].meetings[m].sessions[s]),
@@ -202,7 +226,11 @@ export function ScheduleEditor({
                   className="secondary"
                   onClick={() =>
                     update((list) => {
-                      list[w].meetings[m].sessions.push({ topic: "" });
+                      const sessions = list[w].meetings[m].sessions;
+                      sessions.push({
+                        topic: "",
+                        half: sessions.length ? 2 : 1,
+                      });
                     })
                   }
                 >

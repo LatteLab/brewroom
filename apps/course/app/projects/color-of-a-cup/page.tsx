@@ -12,7 +12,7 @@ export default function ColorOfACup() {
           Engineering the Senses <span>/</span> Sample project
         </p>
         <h1>
-          The color of a cup
+          The Color of a Cup
         </h1>
         <p className="lede">
           Could the color around a cup change how sweet the same coffee tastes?
@@ -45,7 +45,7 @@ export default function ColorOfACup() {
         </aside>
         <div className="story">
           <section id="question">
-            <h2>The question</h2>
+            <h2>The Question</h2>
             <p>
               At Latte Lab’s Taste the Rainbow event, small cups of coffee sat
               alongside brightly colored tasting cards. That arrangement
@@ -59,7 +59,7 @@ export default function ColorOfACup() {
             </p>
           </section>
           <section id="method">
-            <h2>Tasting setup</h2>
+            <h2>Tasting Setup</h2>
             <ol>
               <li>
                 <strong>Brew one batch.</strong> Pour equal portions into
@@ -78,7 +78,7 @@ export default function ColorOfACup() {
             </ol>
           </section>
           <section id="evidence">
-            <h2>What we’d look for</h2>
+            <h2>What We’d Look For</h2>
             <p>
               Compare each taster’s ratings across colors. A paired plot would
               show whether people move in the same direction or disagree. Record

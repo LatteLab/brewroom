@@ -14,7 +14,7 @@ const copyFields = {
   prerequisites: "Prerequisites",
   officeHours: "Office hours",
   grading: "Grading policy",
-  ai: "AI policy",
+  ai: "AI policy (one bullet per line)",
   logistics: "Logistics and accessibility",
   projectBrief: "Project brief for signed-in students",
   syllabus: "Syllabus PDF link",
@@ -163,6 +163,15 @@ export function CourseEditor({
                   onChange={(value) =>
                     update((d) => {
                       d.instructors[i].email = value;
+                    })
+                  }
+                />
+                <Field
+                  label="Personal website (optional)"
+                  value={person.website ?? ""}
+                  onChange={(value) =>
+                    update((d) => {
+                      d.instructors[i].website = value.trim() || undefined;
                     })
                   }
                 />
