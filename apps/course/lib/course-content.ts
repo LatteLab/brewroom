@@ -10,6 +10,7 @@ const material = z.object({ label: shortText, href: webLink });
 const session = z.object({
   topic: shortText,
   speaker: z.string().trim().max(250).optional(),
+  half: z.union([z.literal(1), z.literal(2)]).optional(),
   slides: z.array(material).max(30).optional(),
   readings: z.array(material).max(30).optional(),
   assignment: z
@@ -43,6 +44,7 @@ export const courseSchema = z.object({
       z.object({
         name: shortText,
         email: z.email().max(254),
+        website: webLink.optional(),
         photo: z
           .string()
           .refine(
@@ -78,7 +80,11 @@ export const initialCourse: CourseContent = {
   instructors,
   grading:
     "The class is Pass/Fail. Reasonable effort toward the final project earns a passing grade. Project development, feedback, and the final showcase are central to the course.",
-  ai: "You’ll learn to use AI assistants for parts of your project. Work in steps you understand, disclose material AI contributions, and write the final blog post in your own voice for other people to read.",
+  ai: [
+    "You can, should, and will be taught how to use AI assistants to help build certain parts of your projects.",
+    "Try to use them wisely, preserving understanding of what and why you are asking agents to do particular things. Chunk prompting into units you can understand, do not try to one shot a full project. It is important to design this experience with intention and know how your work plugs into affecting perception!",
+    "We will ask for a short written ‘blog post’ style write up for your project. This is meant for other humans (including your instructors) to read and share. Please try to spend time and effort writing this yourself. It is cheap to generate writing nowadays, this part should take care to be human so other humans enjoy reading it.",
+  ].join("\n"),
   logistics:
     "Look for announcements on the course site and Canvas. Email the instructors about logistics, missed sessions, or sensory and dietary accommodations. Decaf, observation, and analysis roles are among the ways to participate.",
   projectBrief:
